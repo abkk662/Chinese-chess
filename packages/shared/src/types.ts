@@ -82,3 +82,66 @@ export interface MoveRecord {
   fen: string;              // 走子后 FEN 串
   isCheck: boolean;         // 这步是否将军
 }
+
+// ===== Phase 2: AI 引擎 API 契约类型 =====
+
+/** POST /api/game/new 响应 */
+export interface NewGameResponse {
+  success: boolean;
+  gameId: string;
+  board: Board;
+  currentPlayer: PieceColor;
+  gameStatus: GameStatus;
+  aiMove: Move | null;   // 用户执黑时 AI（红方）先行第一步
+  fen: string;
+}
+
+/** GET /api/game/state 响应 */
+export interface GameStateResponse {
+  success: boolean;
+  gameId: string;
+  board: Board;
+  currentPlayer: PieceColor;
+  gameStatus: GameStatus;
+  moveHistory: MoveRecord[];
+  userSide: PieceColor;
+  aiMode: 'engine';
+}
+
+/** POST /api/game/legal-moves 请求 */
+export interface LegalMovesRequest {
+  gameId: string;
+  position: Position;
+}
+
+/** POST /api/game/legal-moves 响应 */
+export interface LegalMovesResponse {
+  success: boolean;
+  moves: Position[];
+}
+
+/** POST /api/game/undo 请求 */
+export interface UndoRequest {
+  gameId: string;
+}
+
+/** POST /api/game/undo 响应 */
+export interface UndoResponse {
+  success: boolean;
+  board: Board;
+  currentPlayer: PieceColor;
+  gameStatus: GameStatus;
+  lastMove: Move | null;
+}
+
+/** POST /api/game/resign 请求 */
+export interface ResignRequest {
+  gameId: string;
+}
+
+/** POST /api/game/resign 响应 */
+export interface ResignResponse {
+  success: boolean;
+  gameStatus: GameStatus;
+  winner: PieceColor;
+}
