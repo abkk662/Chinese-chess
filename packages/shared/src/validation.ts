@@ -35,16 +35,17 @@ export const MoveRequestSchema = z.object({
   move: MoveSchema,
 });
 
-export const GameConfigSchema = z.object({
-  userSide: PieceColorSchema,
-  aiMode: z.enum(['engine', 'llm']),
-});
-
 export const LlmConfigSchema = z.object({
   apiBaseUrl: z.string().url(),
   apiKey: z.string().min(1),
   model: z.string().min(1),
   temperature: z.number().min(0).max(2).optional(),
+});
+
+export const GameConfigSchema = z.object({
+  userSide: PieceColorSchema,
+  aiMode: z.enum(['engine', 'llm']),
+  llmConfig: LlmConfigSchema.optional(),
 });
 
 export const MoveRecordSchema = z.object({

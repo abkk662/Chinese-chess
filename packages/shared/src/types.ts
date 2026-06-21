@@ -34,6 +34,21 @@ export type GameStatus =
   | 'black_win'
   | 'draw';
 
+// ===== Phase 3: LLM 配置 & AI 模式 =====
+
+/** LLM 配置（前端→后端传递，含 API Key） */
+export interface LlmConfig {
+  apiBaseUrl: string;     // 如 "https://api.deepseek.com/v1"
+  apiKey: string;         // API Key（后端不落盘）
+  model: string;          // 如 "deepseek-chat"
+  temperature?: number;   // 0-2，默认 0.6
+}
+
+/** AI 模式 */
+export type AiMode = 'engine' | 'llm';
+
+// ===== 请求 & 响应类型 =====
+
 export interface MoveRequest {
   gameId: string;
   move: Move;
@@ -44,13 +59,16 @@ export interface MoveResponse {
   aiMove: Move | null;
   gameStatus: GameStatus;
   evalScore?: number;
-  thinking?: string; // LLM 思考过程文本
-  fen: string; // 走子后的 FEN 串
+  thinking?: string;       // LLM 思考过程文本
+  fen: string;             // 走子后的 FEN 串
+  aiMode: AiMode;          // ← 告知前端本次走子用的哪种模式
+  fallbackUsed?: boolean;  // ← LLM 失败后是否降级到引擎
 }
 
 export interface GameConfig {
   userSide: PieceColor;
-  aiMode: 'engine' | 'llm';
+  aiMode: AiMode;          // AI 模式：'engine' 或 'llm'
+  llmConfig?: LlmConfig;   // LLM 模式时必填
 }
 
 // API 统一错误格式
@@ -105,7 +123,7 @@ export interface GameStateResponse {
   gameStatus: GameStatus;
   moveHistory: MoveRecord[];
   userSide: PieceColor;
-  aiMode: 'engine';
+  aiMode: AiMode;
 }
 
 /** POST /api/game/legal-moves 请求 */
@@ -144,4 +162,28 @@ export interface ResignResponse {
   success: boolean;
   gameStatus: GameStatus;
   winner: PieceColor;
+}
+
+// ===== Phase 3: LLM API 契约类型 =====
+
+/** POST /api/llm/test 请求 */
+export interface LlmTestRequest {
+  apiBaseUrl: string;
+  apiKey: string;
+  model: string;
+}
+
+/** POST /api/llm/test 响应 */
+export interface LlmTestResponse {
+  success: boolean;
+  latencyMs?: number;
+  model?: string;
+}
+
+/** SSE 事件：LLM 思考流 */
+export interface LlmStreamEvent {
+  type: 'thinking' | 'move' | 'error' | 'done';
+  content?: string;        // thinking 时有内容
+  move?: Move;             // move 时有走法
+  error?: string;          // error 时有错误描述
 }

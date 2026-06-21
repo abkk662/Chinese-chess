@@ -257,6 +257,7 @@ router.post('/move', (req: Request, res: Response) => {
         gameStatus: statusAfterUser,
         evalScore: 0,
         fen: fenAfterUser,
+        aiMode: session.aiMode,
       };
 
       return res.json(response);
@@ -304,6 +305,7 @@ router.post('/move', (req: Request, res: Response) => {
         gameStatus: finalStatus,
         evalScore: searchResult.score,
         fen: finalFen,
+        aiMode: session.aiMode,
       };
 
       return res.json(response);
@@ -319,6 +321,7 @@ router.post('/move', (req: Request, res: Response) => {
       gameStatus: session.gameStatus,
       evalScore: 0,
       fen: fenAfterUser,
+      aiMode: session.aiMode,
     };
 
     return res.json(response);
@@ -386,7 +389,7 @@ router.get('/state', (req: Request, res: Response) => {
       gameStatus: session.gameStatus,
       moveHistory: session.moveHistory,
       userSide: session.userSide,
-      aiMode: 'engine',
+      aiMode: session.aiMode,
     };
 
     res.json(response);
