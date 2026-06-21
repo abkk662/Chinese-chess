@@ -1,0 +1,22 @@
+import express from 'express';
+import cors from 'cors';
+import { healthRouter } from './routes/health.js';
+import { BOARD_ROWS, BOARD_COLS } from '@chess/shared';
+
+const app = express();
+
+// Body parser 中间件
+app.use(express.json());
+
+// CORS 中间件（阶段 1 会收紧到前端地址）
+app.use(cors({ origin: '*' }));
+
+// 挂载健康检查路由
+app.use('/api/health', healthRouter);
+
+const PORT = process.env.PORT || 3001;
+
+app.listen(PORT, () => {
+  console.log(`[server] 后端服务已启动，端口: ${PORT}`);
+  console.log(`[server] 棋盘大小: ${BOARD_ROWS}×${BOARD_COLS} (shared 类型互通验证通过)`);
+});
