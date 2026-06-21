@@ -71,3 +71,14 @@ export type ErrorCode =
   | 'LLM_API_ERROR'
   | 'LLM_PARSE_ERROR'
   | 'INTERNAL_ERROR';
+
+/** 棋盘矩阵类型别名 */
+export type Board = (Piece | null)[][];
+
+/** 走法记录 — 用于棋谱展示和悔棋 */
+export interface MoveRecord {
+  moveNumber: number;       // 回合数，从 1 开始
+  move: Move;               // 走法内容
+  fen: string;              // 走子后 FEN 串
+  isCheck: boolean;         // 这步是否将军
+}
