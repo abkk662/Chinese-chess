@@ -32,15 +32,12 @@ export type ParseResult =
 function preprocess(rawText: string): string {
   let text = rawText.trim();
 
-  // 去除 Markdown 代码块标记
-  // 情况 1：多行代码块 ```\n...\n```
-  // 匹配开头的 ```（不可有字母数字紧跟其后）或 ```语言名（如 ```uci）
-  text = text.replace(/^```\s*\n?/, '');
-  // 匹配结尾的 ```
-  text = text.replace(/\n?```\s*$/, '');
+  // 去除 Markdown 代码块标记（统一处理多行和行内两种情况）
+  // 先处理多行：```（可选语言名）\n内容\n```
+  text = text.replace(/^```[\w]*\s*\n/, '');   // 开头 ```（带可选语言标记）+ 换行
+  text = text.replace(/\n```\s*$/, '');         // 结尾换行 + ```
 
-  // 情况 2：行内代码块 ```UCCI```（LLM 也可能这样输出）
-  // 此时开头和结尾的 ``` 包裹着内容（没有换行）
+  // 再处理行内：```内容```（无换行）
   text = text.replace(/^```\s*/, '');
   text = text.replace(/\s*```$/, '');
 
