@@ -1,49 +1,61 @@
-// 阶段 1 占位 — 棋盘渲染测试
-// 使用 react-konva Stage + Layer 临时挂载 BoardBackground 和 PieceLayer
-// 后续由 BoardCanvas（Task 6）统一管理
-
 import React from 'react';
-import { Stage, Layer } from 'react-konva';
-import { INITIAL_BOARD } from '@chess/shared';
-import BoardBackground from './components/board/BoardBackground';
-import PieceLayer from './components/board/PieceLayer';
-
-const PADDING = 40;
-const CELL_SIZE = 60;
-const PIECE_RADIUS = 25;
-const RIVER_GAP = 20;
-
-// Stage 尺寸: 留出边距容纳底板 + 阴影
-const stageWidth = 8 * CELL_SIZE + PADDING * 2 + 10;
-const stageHeight = 9 * CELL_SIZE + RIVER_GAP + PADDING * 2 + 10;
-
-const offsetX = PADDING;
-const offsetY = PADDING;
+import BoardCanvas from './components/board/BoardCanvas';
+import { useGameStore } from './stores/game-store';
 
 export default function App() {
+  const board = useGameStore((s) => s.board);
+  const currentPlayer = useGameStore((s) => s.currentPlayer);
+  const gameStatus = useGameStore((s) => s.gameStatus);
+  const selectedPiece = useGameStore((s) => s.selectedPiece);
+  const legalMoves = useGameStore((s) => s.legalMoves);
+  const lastMove = useGameStore((s) => s.lastMove);
+  const newGame = useGameStore((s) => s.newGame);
+  const undoMove = useGameStore((s) => s.undoMove);
+  const handleSquareClick = useGameStore((s) => s.handleSquareClick);
+
+  const statusText =
+    gameStatus === 'playing'
+      ? `${currentPlayer === 'red' ? '红方' : '黑方'}走棋`
+      : gameStatus === 'red_check'
+        ? '红方被将军！'
+        : gameStatus === 'black_check'
+          ? '黑方被将军！'
+          : gameStatus === 'red_win'
+            ? '红方胜！'
+            : gameStatus === 'black_win'
+              ? '黑方胜！'
+              : '和棋';
+
   return (
     <div className="min-h-screen bg-amber-50 flex flex-col items-center justify-center p-8">
       <h1 className="text-4xl font-bold text-amber-900 mb-2">中国象棋</h1>
-      <p className="text-lg text-amber-700 mb-4">阶段 1 — 棋盘渲染测试</p>
+      <p className="text-lg text-amber-700 mb-4">
+        阶段 1 — 棋盘交互测试 — {statusText}
+      </p>
 
-      <Stage width={stageWidth} height={stageHeight}>
-        <Layer>
-          <BoardBackground
-            x={offsetX}
-            y={offsetY}
-            cellSize={CELL_SIZE}
-          />
-          <PieceLayer
-            board={INITIAL_BOARD}
-            offsetX={offsetX}
-            offsetY={offsetY}
-            cellSize={CELL_SIZE}
-            pieceRadius={PIECE_RADIUS}
-            selectedPiece={null}
-            lastMove={null}
-          />
-        </Layer>
-      </Stage>
+      <BoardCanvas
+        board={board}
+        selectedPiece={selectedPiece}
+        legalMoves={legalMoves}
+        lastMove={lastMove}
+        flipped={false}
+        onSquareClick={handleSquareClick}
+      />
+
+      <div className="mt-4 flex gap-4">
+        <button
+          onClick={newGame}
+          className="px-6 py-2 bg-amber-700 text-white rounded-lg hover:bg-amber-800 transition-colors"
+        >
+          新游戏
+        </button>
+        <button
+          onClick={undoMove}
+          className="px-6 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors"
+        >
+          悔棋
+        </button>
+      </div>
     </div>
   );
 }
