@@ -122,7 +122,7 @@ function createLibPiece(piece: Piece, row: number, col: number): LibPiece {
  * 将我们的 Board 矩阵转换为 FEN 串。
  * row 0 = 黑方底线（FEN 第一行），row 9 = 红方底线（FEN 最后一行）
  */
-function boardToFen(board: Board): string {
+export function boardToFen(board: Board): string {
   const rows: string[] = [];
 
   for (let row = 0; row < 10; row++) {
