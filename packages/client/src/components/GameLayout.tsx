@@ -3,6 +3,7 @@ import BoardCanvas from './board/BoardCanvas';
 import InfoBar from './InfoBar';
 import SidePanel from './panel/SidePanel';
 import GameOverDialog from './GameOverDialog';
+import SideSelector from './SideSelector';
 import { useGameStore } from '../stores/game-store';
 
 /**
@@ -27,7 +28,10 @@ export default function GameLayout() {
     gameStatus === 'draw';
 
   return (
-    <div className="min-h-screen bg-amber-50 flex flex-col items-center p-4">
+    <div className="min-h-screen bg-amber-50 flex flex-col items-center p-4 relative">
+      {/* 选边覆盖层 */}
+      <SideSelector />
+
       {/* 顶部状态栏 */}
       <InfoBar currentPlayer={currentPlayer} gameStatus={gameStatus} />
 

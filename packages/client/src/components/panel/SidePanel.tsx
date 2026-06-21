@@ -2,6 +2,8 @@ import React from 'react';
 import { useGameStore } from '../../stores/game-store';
 import MoveHistory from './MoveHistory';
 import ActionButtons from './ActionButtons';
+import EvalBar from './EvalBar';
+import AiThinkingIndicator from './AiThinkingIndicator';
 
 /**
  * 侧边栏 — 走法记录 + 操作按钮，直接从 store 读取状态。
@@ -11,6 +13,8 @@ export default function SidePanel() {
   const gameStatus = useGameStore((s) => s.gameStatus);
   const newGame = useGameStore((s) => s.newGame);
   const undoMove = useGameStore((s) => s.undoMove);
+  const evalScore = useGameStore((s) => s.evalScore);
+  const isThinking = useGameStore((s) => s.isThinking);
 
   const canUndo =
     moveHistory.length > 0 &&
@@ -20,6 +24,12 @@ export default function SidePanel() {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* 局面评估条 */}
+      <EvalBar score={evalScore} />
+
+      {/* AI 思考指示器 */}
+      <AiThinkingIndicator isThinking={isThinking} />
+
       <h2 className="text-lg font-bold text-amber-900 border-b-2 border-amber-300 pb-1">
         走法记录
       </h2>
