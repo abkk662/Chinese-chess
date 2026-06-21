@@ -11,8 +11,12 @@
   },
   "dependencies": {
     "@chess/shared": "workspace:*",
+    "konva": "^9.3.0",
     "react": "^18.3.0",
-    "react-dom": "^18.3.0"
+    "react-dom": "^18.3.0",
+    "react-konva": "^18.2.0",
+    "xiangqi.ts": "^0.0.8",
+    "zustand": "^4.5.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.0",
