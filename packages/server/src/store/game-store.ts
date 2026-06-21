@@ -51,7 +51,7 @@ export function createGame(config: GameConfig): GameSession {
     gameStatus: 'playing',
     moveHistory: [],
     userSide: config.userSide,
-    aiMode: 'engine',
+    aiMode: config.aiMode,
     createdAt: Date.now(),
   };
 
