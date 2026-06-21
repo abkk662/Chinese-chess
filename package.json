@@ -1,0 +1,13 @@
+{
+  "name": "chinese-chess",
+  "private": true,
+  "scripts": {
+    "dev:client": "pnpm --filter @chess/client dev",
+    "dev:server": "pnpm --filter @chess/server dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}
