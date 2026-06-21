@@ -392,29 +392,39 @@ export function getGameStatus(
 
 /**
  * 生成当前走棋方的所有合法走法（引擎搜索用）。
- * 遍历棋盘上所有 color 的棋子，收集全部合法走法。
+ *
+ * 高性能版本：只创建一次 Chess 对象，然后迭代 chess.moves() 获取所有走法，
+ * 避免每个棋子都重新构造 Chess 对象（原先需要 ~16 次 FEN 序列化/反序列化）。
  *
  * @returns Move[] 列表，每个元素包含 from / to / piece / captured
  */
 export function generateAllMoves(board: Board, color: PieceColor): Move[] {
+  // 一次构建 Chess 对象
+  const chess = new Chess();
+  loadBoardToLib(board, chess);
+  chess.next = color === 'red' ? 'Red' : 'Black';
+
+  // 收集所有合法走法
   const moves: Move[] = [];
-  for (let row = 0; row < 10; row++) {
-    for (let col = 0; col < 9; col++) {
-      const piece = board[row][col];
-      if (piece && piece.color === color) {
-        const from = { row, col };
-        const legalTargets = getLegalMoves(board, from);
-        for (const to of legalTargets) {
-          const captured = board[to.row][to.col];
-          moves.push({
-            from,
-            to,
-            piece: piece.type,
-            captured: captured?.type,
-          });
-        }
-      }
+  for (const libMove of chess.moves()) {
+    const prev = libMove.prev; // Position 类型
+    const pos = libMove.pos;   // Position 类型
+    const fromRow = libRowToOur(prev.row());
+    const fromCol = libColToOur(prev.col());
+    const toRow = libRowToOur(pos.row());
+    const toCol = libColToOur(pos.col());
+    const fromPiece = board[fromRow]?.[fromCol];
+    const capturedPiece = board[toRow]?.[toCol];
+
+    if (fromPiece) {
+      moves.push({
+        from: { row: fromRow, col: fromCol },
+        to: { row: toRow, col: toCol },
+        piece: fromPiece.type,
+        captured: capturedPiece?.type,
+      });
     }
   }
+
   return moves;
 }
