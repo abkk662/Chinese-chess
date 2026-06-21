@@ -46,7 +46,10 @@ export const GameConfigSchema = z.object({
   userSide: PieceColorSchema,
   aiMode: z.enum(['engine', 'llm']),
   llmConfig: LlmConfigSchema.optional(),
-});
+}).refine(
+  (data) => data.aiMode !== 'llm' || !!data.llmConfig,
+  { message: 'LLM 模式时 llmConfig 为必填', path: ['llmConfig'] },
+);
 
 export const MoveRecordSchema = z.object({
   moveNumber: z.number().int().positive(),
