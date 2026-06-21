@@ -20,10 +20,19 @@ interface GameState {
   lastMove: { from: Position; to: Position } | null;
   isAnimating: boolean;
 
+  // === AI 模式状态 ===
+  gameId: string | null;
+  userSide: PieceColor | null;
+  aiMode: 'engine' | null;
+  isThinking: boolean;
+  evalScore: number | null;
+  gameStarted: boolean;
+
   // === 操作 ===
-  handleSquareClick: (pos: Position) => void;
+  handleSquareClick: (pos: Position) => Promise<void>;
   newGame: () => void;
-  undoMove: () => void;
+  undoMove: () => Promise<void>;
+  startNewGame: (userSide: PieceColor) => Promise<void>;
 }
 
 /**
@@ -46,13 +55,21 @@ export const useGameStore = create<GameState>()((set, get) => ({
   lastMove: null,
   isAnimating: false,
 
+  // === AI 模式初始状态 ===
+  gameId: null,
+  userSide: null,
+  aiMode: null,
+  isThinking: false,
+  evalScore: null,
+  gameStarted: false,
+
   // === 操作 ===
 
   /**
    * 处理棋盘格子点击。
    * 状态机：未选中 → 尝试选中 / 已选中 → 执行走法或重新选择。
    */
-  handleSquareClick: (pos: Position) => {
+  handleSquareClick: async (pos: Position) => {
     const {
       board,
       gameStatus,
@@ -70,6 +87,12 @@ export const useGameStore = create<GameState>()((set, get) => ({
 
     // 动画进行中，忽略点击
     if (isAnimating) {
+      return;
+    }
+
+    // AI 思考中，忽略点击
+    const state = get();
+    if (state.isThinking) {
       return;
     }
 
@@ -134,6 +157,62 @@ export const useGameStore = create<GameState>()((set, get) => ({
       setTimeout(() => {
         set({ isAnimating: false });
       }, 200);
+
+      // ===== AI 模式：用户走子后触发 AI 回应 =====
+      const s = get();
+      if (s.aiMode === 'engine' && s.gameId && !s.isThinking) {
+        const isGameOver = s.gameStatus === 'red_win' || s.gameStatus === 'black_win' || s.gameStatus === 'draw';
+        if (!isGameOver) {
+          set({ isThinking: true });
+
+          const { submitMove } = await import('../services/api-client');
+          const userMove = {
+            from: selectedPiece,
+            to: pos,
+            piece: fromPiece.type,
+            captured: captured?.type,
+          };
+
+          try {
+            const response = await submitMove({ gameId: s.gameId!, move: userMove });
+
+            // 小延迟让用户能看到自己的走子结果
+            await new Promise(r => setTimeout(r, 400));
+
+            if (response.aiMove) {
+              const aiResult = makeMove(s.board, response.aiMove.from, response.aiMove.to);
+              const aiFen = boardToFen(aiResult.newBoard);
+              const aiMoveNumber = Math.floor(s.moveHistory.length / 2) + 1;
+              const aiIsCheck = response.gameStatus.includes('check');
+
+              set({
+                board: aiResult.newBoard,
+                currentPlayer: s.userSide!,
+                gameStatus: response.gameStatus,
+                moveHistory: [
+                  ...s.moveHistory,
+                  { moveNumber: aiMoveNumber, move: response.aiMove, fen: aiFen, isCheck: aiIsCheck },
+                ],
+                lastMove: { from: response.aiMove.from, to: response.aiMove.to },
+                evalScore: response.evalScore ?? null,
+                isThinking: false,
+                isAnimating: true,
+              });
+
+              setTimeout(() => set({ isAnimating: false }), 200);
+            } else {
+              // AI 无走法（游戏结束）
+              set({
+                gameStatus: response.gameStatus,
+                isThinking: false,
+              });
+            }
+          } catch (error) {
+            console.error('AI move failed:', error);
+            set({ isThinking: false });
+          }
+        }
+      }
     } else if (clickedPiece !== null && clickedPiece.color === currentPlayer) {
       // 重新选择己方棋子
       const moves = getLegalMoves(board, pos);
@@ -163,6 +242,12 @@ export const useGameStore = create<GameState>()((set, get) => ({
       legalMoves: [],
       lastMove: null,
       isAnimating: false,
+      gameId: null,
+      userSide: null,
+      aiMode: null,
+      isThinking: false,
+      evalScore: null,
+      gameStarted: false,
     });
   },
 
@@ -170,8 +255,38 @@ export const useGameStore = create<GameState>()((set, get) => ({
    * 悔棋：撤销最后一回合（红+黑各一步），通过重放历史重建棋盘。
    * 如果历史不足 2 步，直接回到初始状态。
    */
-  undoMove: () => {
-    const { moveHistory } = get();
+  undoMove: async () => {
+    const state = get();
+
+    // AI 模式：调用服务器悔棋 API
+    if (state.aiMode === 'engine' && state.gameId) {
+      try {
+        const { undoMove: apiUndo } = await import('../services/api-client');
+        const response = await apiUndo(state.gameId);
+        if (response.success) {
+          set({
+            board: cloneBoard(response.board),
+            currentPlayer: response.currentPlayer,
+            gameStatus: response.gameStatus,
+            // 移除最后 2 步（用户 + AI）
+            moveHistory: state.moveHistory.slice(0, state.moveHistory.length - 2),
+            selectedPiece: null,
+            legalMoves: [],
+            lastMove: response.lastMove
+              ? { from: response.lastMove.from, to: response.lastMove.to }
+              : null,
+            evalScore: null,
+            isThinking: false,
+          });
+        }
+      } catch (error) {
+        console.error('Undo failed:', error);
+      }
+      return;
+    }
+
+    // 非 AI 模式：本地悔棋逻辑
+    const { moveHistory } = state;
 
     // 没有走法记录，无法悔棋
     if (moveHistory.length === 0) {
@@ -205,5 +320,61 @@ export const useGameStore = create<GameState>()((set, get) => ({
       lastMove: null,
       isAnimating: false,
     });
+  },
+
+  startNewGame: async (userSide: PieceColor) => {
+    const { newGame } = await import('../services/api-client');
+    try {
+      const response = await newGame({ userSide, aiMode: 'engine' });
+      set({
+        gameId: response.gameId,
+        board: cloneBoard(response.board),
+        currentPlayer: response.currentPlayer,
+        gameStatus: response.gameStatus,
+        moveHistory: [],
+        selectedPiece: null,
+        legalMoves: [],
+        lastMove: null,
+        isAnimating: false,
+        userSide,
+        aiMode: 'engine',
+        isThinking: false,
+        evalScore: null,
+        gameStarted: true,
+      });
+
+      // 如果 AI 先走（用户执黑，AI 红方已走第一步）
+      if (response.aiMove) {
+        await new Promise(r => setTimeout(r, 300));
+        const { newBoard } = makeMove(response.board, response.aiMove.from, response.aiMove.to);
+        const fen = boardToFen(newBoard);
+        set({
+          board: newBoard,
+          currentPlayer: userSide,
+          gameStatus: response.gameStatus,
+          lastMove: { from: response.aiMove.from, to: response.aiMove.to },
+          moveHistory: [{
+            moveNumber: 1,
+            move: response.aiMove,
+            fen,
+            isCheck: response.gameStatus.includes('check'),
+          }],
+        });
+      }
+    } catch (error) {
+      console.error('Failed to start new game:', error);
+      // 降级：启动本地双人模式
+      set({
+        board: cloneBoard(INITIAL_BOARD),
+        currentPlayer: 'red',
+        gameStatus: 'playing',
+        moveHistory: [],
+        selectedPiece: null,
+        legalMoves: [],
+        lastMove: null,
+        isAnimating: false,
+        gameStarted: false,
+      });
+    }
   },
 }));
