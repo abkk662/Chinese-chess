@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import BoardCanvas from './board/BoardCanvas';
 import InfoBar from './InfoBar';
 import SidePanel from './panel/SidePanel';
 import GameOverDialog from './GameOverDialog';
 import SideSelector from './SideSelector';
+import SettingsModal from './SettingsModal';
 import { useGameStore } from '../stores/game-store';
 
 /**
@@ -20,7 +21,13 @@ export default function GameLayout() {
     lastMove,
     handleSquareClick,
     newGame,
+    llmConfig,
+    aiMode,
+    setLlmConfig,
+    setAiMode,
   } = useGameStore();
+
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const isGameOver =
     gameStatus === 'red_win' ||
@@ -45,7 +52,7 @@ export default function GameLayout() {
           flipped={false}
           onSquareClick={handleSquareClick}
         />
-        <SidePanel />
+        <SidePanel onOpenSettings={() => setIsSettingsOpen(true)} />
       </div>
 
       {/* 对局结束弹窗 */}
@@ -56,6 +63,16 @@ export default function GameLayout() {
           isOpen={isGameOver}
         />
       )}
+
+      {/* AI 设置弹窗 */}
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        llmConfig={llmConfig}
+        aiMode={aiMode ?? 'engine'}
+        onSaveConfig={setLlmConfig}
+        onChangeMode={setAiMode}
+      />
     </div>
   );
 }

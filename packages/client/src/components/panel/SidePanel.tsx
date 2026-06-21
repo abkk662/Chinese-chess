@@ -5,10 +5,14 @@ import ActionButtons from './ActionButtons';
 import EvalBar from './EvalBar';
 import AiThinkingIndicator from './AiThinkingIndicator';
 
+interface SidePanelProps {
+  onOpenSettings: () => void;
+}
+
 /**
  * 侧边栏 — 走法记录 + 操作按钮，直接从 store 读取状态。
  */
-export default function SidePanel() {
+export default function SidePanel({ onOpenSettings }: SidePanelProps) {
   const moveHistory = useGameStore((s) => s.moveHistory);
   const gameStatus = useGameStore((s) => s.gameStatus);
   const newGame = useGameStore((s) => s.newGame);
@@ -30,9 +34,18 @@ export default function SidePanel() {
       {/* AI 思考指示器 */}
       <AiThinkingIndicator isThinking={isThinking} />
 
-      <h2 className="text-lg font-bold text-amber-900 border-b-2 border-amber-300 pb-1">
-        走法记录
-      </h2>
+      <div className="flex items-center justify-between border-b-2 border-amber-300 pb-1">
+        <h2 className="text-lg font-bold text-amber-900">
+          走法记录
+        </h2>
+        <button
+          onClick={onOpenSettings}
+          className="text-amber-700 hover:text-amber-900 transition-colors text-xl leading-none"
+          title="AI 设置"
+        >
+          &#9881;
+        </button>
+      </div>
       <MoveHistory moves={moveHistory} />
       <ActionButtons
         onNewGame={newGame}
