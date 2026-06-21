@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { Circle, Text, Group, Rect } from 'react-konva';
+import Konva from 'konva';
 import type { Board, PieceColor, Position, Piece } from '@chess/shared';
 import { PIECE_NAMES } from '@chess/shared';
 
@@ -22,10 +23,34 @@ const RED_GRADIENT_STOPS = [0, '#FFF8E1', 0.7, '#D7B56E'];
 const BLACK_GRADIENT_STOPS = [0, '#FFF8E1', 0.7, '#A1887F'];
 const STROKE_COLOR = '#5D4037';
 const RIVER_GAP = 20;
+const ANIM_DURATION = 0.15; // 秒
 
 /** 棋子文字颜色 */
 function textFill(color: PieceColor): string {
   return color === 'red' ? '#C62828' : '#1A1A1A';
+}
+
+/**
+ * 计算棋子 Group 的锚点坐标 (x, y)
+ */
+function calcPos(
+  row: number,
+  col: number,
+  offsetX: number,
+  offsetY: number,
+  cellSize: number,
+): { x: number; y: number } {
+  return {
+    x: offsetX + col * cellSize,
+    y: offsetY + row * cellSize + (row >= 5 ? RIVER_GAP : 0),
+  };
+}
+
+/**
+ * boardKey — 获取棋子唯一标识，用于追踪棋子跨位置移动
+ */
+function boardKey(row: number, col: number): string {
+  return `${row},${col}`;
 }
 
 export default function PieceLayer({
@@ -37,6 +62,73 @@ export default function PieceLayer({
   selectedPiece,
   lastMove,
 }: PieceLayerProps) {
+  // —— 跟踪上一次的棋盘，检测棋子移动 ——
+  const prevBoardRef = useRef<Map<string, Piece | null>>(new Map());
+
+  // —— 存储每个棋子 Group 的 ref ——
+  const groupRefMap = useRef<Map<string, Konva.Group>>(new Map());
+
+  // 构建当前棋盘快照
+  const currentSnapshot = new Map<string, Piece | null>();
+  for (let row = 0; row < board.length; row++) {
+    for (let col = 0; col < board[row].length; col++) {
+      currentSnapshot.set(boardKey(row, col), board[row][col] ?? null);
+    }
+  }
+
+  // 检测走子动画 —— 找出哪些棋子换了位置
+  useEffect(() => {
+    const prevSnapshot = new Map(prevBoardRef.current);
+
+    // 更新 ref 为当前快照（useEffect 在渲染后执行，下次渲染时生效）
+    prevBoardRef.current = currentSnapshot;
+
+    // 第一次渲染，无动画
+    if (prevSnapshot.size === 0) {
+      return;
+    }
+
+    // 找出移动的棋子：prev 有→ curr 无 = from, prev 无→ curr 有 = to
+    let fromKey: string | null = null;
+    let toKey: string | null = null;
+
+    for (const [key, prevPiece] of prevSnapshot) {
+      const currPiece = currentSnapshot.get(key) ?? null;
+      if (prevPiece && !currPiece) {
+        fromKey = key;
+      }
+    }
+
+    for (const [key, currPiece] of currentSnapshot) {
+      const prevPiece = prevSnapshot.get(key) ?? null;
+      if (!prevPiece && currPiece) {
+        toKey = key;
+      }
+    }
+
+    // 有合法的 from→to 走子？对 to 位置的棋子 Group 做滑动动画
+    if (fromKey && toKey && groupRefMap.current.has(toKey)) {
+      const [fromRow, fromCol] = fromKey.split(',').map(Number);
+      const [toRow, toCol] = toKey.split(',').map(Number);
+      const fromPos = calcPos(fromRow, fromCol, offsetX, offsetY, cellSize);
+      const toPos = calcPos(toRow, toCol, offsetX, offsetY, cellSize);
+
+      const group = groupRefMap.current.get(toKey)!;
+
+      // 先将 Group 瞬移到 from 位置
+      group.position({ x: fromPos.x, y: fromPos.y });
+
+      // 动画滑动到 to 位置
+      group.to({
+        x: toPos.x,
+        y: toPos.y,
+        duration: ANIM_DURATION,
+        easing: Konva.Easings.EaseInOut,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board, offsetX, offsetY, cellSize]);
+
   const pieces: React.ReactElement[] = [];
 
   for (let row = 0; row < board.length; row++) {
@@ -46,22 +138,31 @@ export default function PieceLayer({
 
       const cx = offsetX + col * cellSize;
       const cy = offsetY + row * cellSize + (row >= 5 ? RIVER_GAP : 0);
-      const key = `piece-${row}-${col}`;
+      const key = boardKey(row, col);
+
+      // 设置 ref 回调以捕获 Konva Group 实例
+      const setRef = (node: Konva.Group | null) => {
+        if (node) {
+          groupRefMap.current.set(key, node);
+        } else {
+          groupRefMap.current.delete(key);
+        }
+      };
 
       pieces.push(
-        <Group key={key}>
+        <Group key={key} ref={setRef} x={cx} y={cy}>
           {/* ---- 阴影圆 ---- */}
           <Circle
-            x={cx + 2}
-            y={cy + 2}
+            x={2}
+            y={2}
             radius={pieceRadius}
             fill="rgba(0,0,0,0.25)"
           />
 
           {/* ---- 主体圆（径向渐变） ---- */}
           <Circle
-            x={cx}
-            y={cy}
+            x={0}
+            y={0}
             radius={pieceRadius}
             fillRadialGradientStartPoint={{ x: -pieceRadius * 0.3, y: -pieceRadius * 0.3 }}
             fillRadialGradientEndPoint={{ x: pieceRadius * 0.7, y: pieceRadius * 0.7 }}
@@ -78,8 +179,8 @@ export default function PieceLayer({
 
           {/* ---- 棋子文字 ---- */}
           <Text
-            x={cx - pieceRadius}
-            y={cy - pieceRadius}
+            x={-pieceRadius}
+            y={-pieceRadius}
             width={pieceRadius * 2}
             height={pieceRadius * 2}
             text={PIECE_NAMES[piece.color][piece.type]}
@@ -96,8 +197,8 @@ export default function PieceLayer({
             selectedPiece.row === row &&
             selectedPiece.col === col && (
               <Circle
-                x={cx}
-                y={cy}
+                x={0}
+                y={0}
                 radius={pieceRadius + 4}
                 stroke="#FFD700"
                 strokeWidth={3}

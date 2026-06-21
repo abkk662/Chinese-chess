@@ -114,6 +114,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
         newStatus === 'red_check' || newStatus === 'black_check';
       const moveNumber = Math.floor(moveHistory.length / 2) + 1;
 
+      // 启动动画锁，防止动画期间的连续点击
+      set({ isAnimating: true });
+
       set({
         board: newBoard,
         currentPlayer: nextPlayer,
@@ -126,6 +129,11 @@ export const useGameStore = create<GameState>()((set, get) => ({
         selectedPiece: null,
         legalMoves: [],
       });
+
+      // 动画持续 200ms 后解锁
+      setTimeout(() => {
+        set({ isAnimating: false });
+      }, 200);
     } else if (clickedPiece !== null && clickedPiece.color === currentPlayer) {
       // 重新选择己方棋子
       const moves = getLegalMoves(board, pos);
