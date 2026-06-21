@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { healthRouter } from './routes/health.js';
 import { gameRouter } from './routes/game.js';
+import { llmRouter } from './routes/llm.js';
 import { BOARD_ROWS, BOARD_COLS } from '@chess/shared';
 
 const app = express();
@@ -17,6 +18,9 @@ app.use('/api/health', healthRouter);
 
 // 挂载游戏 API 路由
 app.use('/api/game', gameRouter);
+
+// 挂载 LLM API 路由
+app.use('/api/llm', llmRouter);
 
 const PORT = process.env.PORT || 3001;
 

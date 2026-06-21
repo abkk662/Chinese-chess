@@ -1,4 +1,4 @@
-import type { Board, PieceColor, GameStatus, MoveRecord, GameConfig, AiMode } from '@chess/shared';
+import type { Board, PieceColor, GameStatus, MoveRecord, GameConfig, AiMode, LlmConfig } from '@chess/shared';
 import { INITIAL_BOARD } from '@chess/shared';
 
 /** 服务端游戏会话 */
@@ -10,6 +10,7 @@ export interface GameSession {
   moveHistory: MoveRecord[];
   userSide: PieceColor;
   aiMode: AiMode;
+  llmConfig?: LlmConfig;
   createdAt: number; // Date.now()
 }
 
@@ -52,6 +53,7 @@ export function createGame(config: GameConfig): GameSession {
     moveHistory: [],
     userSide: config.userSide,
     aiMode: config.aiMode,
+    llmConfig: config.llmConfig,
     createdAt: Date.now(),
   };
 
