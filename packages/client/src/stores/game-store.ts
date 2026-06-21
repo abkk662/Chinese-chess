@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Board, PieceColor, Position, GameStatus, MoveRecord } from '@chess/shared';
+import type { Board, PieceColor, Position, GameStatus, MoveRecord, AiMode, LlmConfig, GameConfig } from '@chess/shared';
 import { INITIAL_BOARD } from '@chess/shared';
 import {
   getLegalMoves,
@@ -23,16 +23,23 @@ interface GameState {
   // === AI 模式状态 ===
   gameId: string | null;
   userSide: PieceColor | null;
-  aiMode: 'engine' | null;
+  aiMode: AiMode | null;
   isThinking: boolean;
   evalScore: number | null;
   gameStarted: boolean;
+
+  // === LLM 配置状态 ===
+  llmConfig: LlmConfig | null;
+  thinking: string | null;
+  fallbackUsed: boolean;
 
   // === 操作 ===
   handleSquareClick: (pos: Position) => Promise<void>;
   newGame: () => void;
   undoMove: () => Promise<void>;
   startNewGame: (userSide: PieceColor) => Promise<void>;
+  setLlmConfig: (config: LlmConfig) => void;
+  setAiMode: (mode: AiMode) => void;
 }
 
 /**
@@ -62,6 +69,11 @@ export const useGameStore = create<GameState>()((set, get) => ({
   isThinking: false,
   evalScore: null,
   gameStarted: false,
+
+  // === LLM 配置初始状态 ===
+  llmConfig: null,
+  thinking: null,
+  fallbackUsed: false,
 
   // === 操作 ===
 
@@ -160,7 +172,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
 
       // ===== AI 模式：用户走子后触发 AI 回应 =====
       const s = get();
-      if (s.aiMode === 'engine' && s.gameId && !s.isThinking) {
+      if ((s.aiMode === 'engine' || s.aiMode === 'llm') && s.gameId && !s.isThinking) {
         const isGameOver = s.gameStatus === 'red_win' || s.gameStatus === 'black_win' || s.gameStatus === 'draw';
         if (!isGameOver) {
           set({ isThinking: true });
@@ -196,6 +208,8 @@ export const useGameStore = create<GameState>()((set, get) => ({
                 ],
                 lastMove: { from: response.aiMove.from, to: response.aiMove.to },
                 evalScore: response.evalScore ?? null,
+                thinking: response.thinking ?? null,
+                fallbackUsed: response.fallbackUsed ?? false,
                 isThinking: false,
                 isAnimating: true,
               });
@@ -205,12 +219,14 @@ export const useGameStore = create<GameState>()((set, get) => ({
               // AI 无走法（游戏结束）
               set({
                 gameStatus: response.gameStatus,
+                thinking: response.thinking ?? null,
+                fallbackUsed: response.fallbackUsed ?? false,
                 isThinking: false,
               });
             }
           } catch (error) {
             console.error('AI move failed:', error);
-            set({ isThinking: false });
+            set({ isThinking: false, thinking: null, fallbackUsed: false });
           }
         }
       }
@@ -249,6 +265,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
       isThinking: false,
       evalScore: null,
       gameStarted: false,
+      llmConfig: null,
+      thinking: null,
+      fallbackUsed: false,
     });
   },
 
@@ -260,7 +279,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     const state = get();
 
     // AI 模式：调用服务器悔棋 API
-    if (state.aiMode === 'engine' && state.gameId) {
+    if ((state.aiMode === 'engine' || state.aiMode === 'llm') && state.gameId) {
       try {
         const { undoMove: apiUndo } = await import('../services/api-client');
         const response = await apiUndo(state.gameId);
@@ -277,6 +296,8 @@ export const useGameStore = create<GameState>()((set, get) => ({
               ? { from: response.lastMove.from, to: response.lastMove.to }
               : null,
             evalScore: null,
+            thinking: null,
+            fallbackUsed: false,
             isThinking: false,
           });
         }
@@ -325,8 +346,15 @@ export const useGameStore = create<GameState>()((set, get) => ({
 
   startNewGame: async (userSide: PieceColor) => {
     const { newGame } = await import('../services/api-client');
+    const state = get();
+    const aiMode = state.aiMode ?? 'engine';
+    const config: GameConfig = {
+      userSide,
+      aiMode,
+      llmConfig: aiMode === 'llm' ? state.llmConfig ?? undefined : undefined,
+    };
     try {
-      const response = await newGame({ userSide, aiMode: 'engine' });
+      const response = await newGame(config);
       set({
         gameId: response.gameId,
         board: cloneBoard(response.board),
@@ -338,10 +366,12 @@ export const useGameStore = create<GameState>()((set, get) => ({
         lastMove: null,
         isAnimating: false,
         userSide,
-        aiMode: 'engine',
+        aiMode,
         isThinking: false,
         evalScore: null,
         gameStarted: true,
+        thinking: null,
+        fallbackUsed: false,
       });
 
       // 如果 AI 先走（用户执黑，AI 红方已走第一步）
@@ -375,7 +405,19 @@ export const useGameStore = create<GameState>()((set, get) => ({
         lastMove: null,
         isAnimating: false,
         gameStarted: false,
+        thinking: null,
+        fallbackUsed: false,
       });
     }
+  },
+
+  /** 设置 LLM 配置 */
+  setLlmConfig: (config: LlmConfig) => {
+    set({ llmConfig: config });
+  },
+
+  /** 设置 AI 模式 */
+  setAiMode: (mode: AiMode) => {
+    set({ aiMode: mode });
   },
 }));
