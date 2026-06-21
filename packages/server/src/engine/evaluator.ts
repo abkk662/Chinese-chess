@@ -188,9 +188,15 @@ export function evaluate(board: Board, currentPlayer: PieceColor): number {
     }
   }
 
-  // 灵活度：走棋方可走步数 × 5
-  const mobilityCount = generateAllMoves(board, currentPlayer).length;
-  total += mobilityCount * 5;
+  // 灵活度加分（引导引擎避免被逼入死角）
+  let mobility = 0;
+  try {
+    mobility = generateAllMoves(board, currentPlayer).length * 5;
+  } catch {
+    // 如果走法生成失败（例如棋盘状态异常），跳过灵活度计算
+    mobility = 0;
+  }
+  total += mobility;
 
   return total;
 }

@@ -6,22 +6,12 @@
  * Killer Move 和 History Heuristic 三种技术联合排序。
  */
 
-import type { Board, Move, PieceType } from '@chess/shared';
+import type { Board, Move } from '@chess/shared';
+import { PIECE_VALUES } from './evaluator';
 
 // ============================================================================
 // 常量
 // ============================================================================
-
-/** 棋子基础价值（与 evaluator 中的一致，用于 MVV-LVA 计算） */
-const PIECE_VALUES: Record<PieceType, number> = {
-  king: 10000,
-  rook: 900,
-  cannon: 450,
-  horse: 400,
-  elephant: 200,
-  advisor: 200,
-  pawn: 100,
-};
 
 /** MVV-LVA 乘数，用于拉开与 killer/history 分值的差距 */
 const MVV_LVA_WEIGHT = 100;
