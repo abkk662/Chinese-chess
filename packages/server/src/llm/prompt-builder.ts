@@ -106,10 +106,8 @@ export function buildUserPrompt(
     prompt += `\n最近走法记录：\n`;
     for (let i = 0; i < recentHistory.length; i++) {
       const mr = recentHistory[i];
-      // 走法历史中，第 0 条必为红方先行，之后红黑交替
-      // 全局索引 = (moveHistory.length - recentHistory.length + i)，用于判定颜色
-      const globalIndex = moveHistory.length - recentHistory.length + i;
-      const side: PieceColor = globalIndex % 2 === 0 ? 'red' : 'black';
+      // moveNumber 从 1 开始，奇数必为红方（先行），偶数必为黑方
+      const side: PieceColor = mr.moveNumber % 2 === 1 ? 'red' : 'black';
       const sideLabel = side === 'red' ? '红' : '黑';
       const pieceName = PIECE_NAMES[side][mr.move.piece];
       const ucci = moveToUcci(mr);
