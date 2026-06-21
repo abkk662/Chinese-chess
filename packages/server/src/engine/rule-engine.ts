@@ -401,8 +401,10 @@ export function getGameStatus(
 export function generateAllMoves(board: Board, color: PieceColor): Move[] {
   // 一次构建 Chess 对象
   const chess = new Chess();
-  loadBoardToLib(board, chess);
+  // 必须在 loadBoardToLib 之前设置 chess.next，因为 xiangqi.ts 的 Board.set()
+  // 在添加棋子时会校验走棋方顺序。先设置 next 能确保 Board 内部状态正确。
   chess.next = color === 'red' ? 'Red' : 'Black';
+  loadBoardToLib(board, chess);
 
   // 收集所有合法走法
   const moves: Move[] = [];

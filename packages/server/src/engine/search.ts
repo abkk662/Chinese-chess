@@ -33,7 +33,7 @@ const ZOBRIST_SIZE = 7 * 2 * 10 * 9;
 
 /** 搜索结果 */
 export interface SearchResult {
-  move: Move;
+  move: Move | null; // null when no legal moves available (game over)
   score: number;
   depth: number;
   nodesSearched: number;
@@ -450,7 +450,7 @@ export function searchBestMove(
   // 无合法走法 — 游戏结束
   if (moves.length === 0) {
     return {
-      move: null as unknown as Move,
+      move: null,
       score: 0,
       depth: 0,
       nodesSearched: 0,

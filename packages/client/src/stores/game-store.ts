@@ -180,7 +180,8 @@ export const useGameStore = create<GameState>()((set, get) => ({
             await new Promise(r => setTimeout(r, 400));
 
             if (response.aiMove) {
-              const aiResult = makeMove(s.board, response.aiMove.from, response.aiMove.to);
+              const currentBoard = get().board;
+              const aiResult = makeMove(currentBoard, response.aiMove.from, response.aiMove.to);
               const aiFen = boardToFen(aiResult.newBoard);
               const aiMoveNumber = Math.floor(s.moveHistory.length / 2) + 1;
               const aiIsCheck = response.gameStatus.includes('check');
