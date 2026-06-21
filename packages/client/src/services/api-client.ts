@@ -10,6 +10,9 @@ import type {
   UndoResponse,
   ResignRequest,
   ResignResponse,
+  LlmConfig,
+  LlmTestResponse,
+  LlmStreamEvent,
 } from '@chess/shared';
 
 /** API 基础 URL（开发环境通过 Vite proxy 转发到 localhost:3001） */
@@ -74,4 +77,43 @@ export async function undoMove(gameId: string): Promise<UndoResponse> {
 export async function resign(gameId: string): Promise<ResignResponse> {
   const body: ResignRequest = { gameId };
   return apiCall<ResignResponse>('/game/resign', body);
+}
+
+/** 测试 LLM 连接 */
+export async function testLlmConnection(config: LlmConfig): Promise<LlmTestResponse> {
+  const body = {
+    apiBaseUrl: config.apiBaseUrl,
+    apiKey: config.apiKey,
+    model: config.model,
+  };
+  return apiCall<LlmTestResponse>('/llm/test', body);
+}
+
+/**
+ * 建立 SSE 连接到 LLM 思考流。
+ *
+ * @param gameId   对局 ID
+ * @param onEvent  事件回调
+ * @returns 返回 abort 函数用于断开连接
+ */
+export function connectLlmStream(
+  gameId: string,
+  onEvent: (event: LlmStreamEvent) => void,
+): () => void {
+  const eventSource = new EventSource(`/api/llm/stream/${gameId}`);
+
+  eventSource.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      onEvent(data);
+    } catch {
+      // 忽略解析错误（部分浏览器可能在 SSE 断连时发送非 JSON 数据）
+    }
+  };
+
+  eventSource.onerror = () => {
+    eventSource.close();
+  };
+
+  return () => eventSource.close();
 }
