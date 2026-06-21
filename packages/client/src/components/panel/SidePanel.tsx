@@ -4,6 +4,7 @@ import MoveHistory from './MoveHistory';
 import ActionButtons from './ActionButtons';
 import EvalBar from './EvalBar';
 import AiThinkingIndicator from './AiThinkingIndicator';
+import LlmThinkingStream from './LlmThinkingStream';
 
 interface SidePanelProps {
   onOpenSettings: () => void;
@@ -19,6 +20,10 @@ export default function SidePanel({ onOpenSettings }: SidePanelProps) {
   const undoMove = useGameStore((s) => s.undoMove);
   const evalScore = useGameStore((s) => s.evalScore);
   const isThinking = useGameStore((s) => s.isThinking);
+  const thinking = useGameStore((s) => s.thinking);
+  const fallbackUsed = useGameStore((s) => s.fallbackUsed);
+  const gameId = useGameStore((s) => s.gameId);
+  const aiMode = useGameStore((s) => s.aiMode);
 
   const canUndo =
     moveHistory.length > 0 &&
@@ -33,6 +38,16 @@ export default function SidePanel({ onOpenSettings }: SidePanelProps) {
 
       {/* AI 思考指示器 */}
       <AiThinkingIndicator isThinking={isThinking} />
+
+      {/* LLM 流式思考展示（仅 LLM 模式） */}
+      {aiMode === 'llm' && (
+        <LlmThinkingStream
+          gameId={gameId}
+          isThinking={isThinking}
+          thinking={thinking}
+          fallbackUsed={fallbackUsed}
+        />
+      )}
 
       <div className="flex items-center justify-between border-b-2 border-amber-300 pb-1">
         <h2 className="text-lg font-bold text-amber-900">
