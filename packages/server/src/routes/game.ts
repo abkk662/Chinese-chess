@@ -3,6 +3,7 @@ import { GameConfigSchema, MoveRequestSchema } from '@chess/shared';
 import type {
   GameConfig,
   MoveRequest,
+  Move,
   NewGameResponse,
   MoveResponse,
   GameStateResponse,
@@ -20,6 +21,8 @@ import type {
 } from '@chess/shared';
 import { createGame, getGame, deleteGame, updateGame } from '../store/game-store.js';
 import { searchBestMove } from '../engine/index.js';
+import { orchestrateLlmMove } from '../llm/llm-orchestrator.js';
+import { getSseEmitter } from '../routes/llm.js';
 import {
   isMoveLegal,
   makeMove,
@@ -182,7 +185,7 @@ router.post('/new', (req: Request, res: Response) => {
 // ============================================================================
 // POST /api/game/move — 玩家走棋
 // ============================================================================
-router.post('/move', (req: Request, res: Response) => {
+router.post('/move', async (req: Request, res: Response) => {
   try {
     // 1. 校验请求体
     const parseResult = MoveRequestSchema.safeParse(req.body);
@@ -263,22 +266,60 @@ router.post('/move', (req: Request, res: Response) => {
       return res.json(response);
     }
 
-    // 7. AI 走棋
-    const searchResult = searchBestMove(
-      newBoard,
-      aiColor,
-      ENGINE_SEARCH_DEPTH,
-      ENGINE_TIME_LIMIT_MS,
-    );
+    // 7. AI 走棋 — 按模式分发
+    let aiMove: Move | null = null;
+    let aiScore: number | undefined;
+    let thinking: string | undefined;
+    let fallbackUsed: boolean | undefined;
 
-    if (searchResult.move) {
-      const aiResult = makeMove(newBoard, searchResult.move.from, searchResult.move.to);
+    if (session.aiMode === 'llm' && session.llmConfig) {
+      // LLM 模式：调用编排器（带重试和降级）
+      const emitter = getSseEmitter(gameId);
+
+      const result = await orchestrateLlmMove(
+        newBoard,
+        aiColor,
+        session.moveHistory,
+        session.llmConfig,
+        (delta) => {
+          // SSE: 发送思考过程增量
+          emitter?.emit('thinking', { content: delta });
+        },
+      );
+
+      // 推送最终走法到 SSE
+      if (result.move) {
+        emitter?.emit('move', { move: result.move });
+      }
+      emitter?.emit('done', {});
+
+      aiMove = result.move;
+      thinking = result.thinking;
+      fallbackUsed = result.fallbackUsed;
+      if (result.evalScore !== undefined) {
+        aiScore = result.evalScore;
+      }
+    } else {
+      // 纯引擎模式（保持现有逻辑）
+      const searchResult = searchBestMove(
+        newBoard,
+        aiColor,
+        ENGINE_SEARCH_DEPTH,
+        ENGINE_TIME_LIMIT_MS,
+      );
+      aiMove = searchResult.move;
+      aiScore = searchResult.score;
+      // fallbackUsed 保持 undefined（JSON 中不会出现）
+    }
+
+    if (aiMove) {
+      const aiResult = makeMove(newBoard, aiMove.from, aiMove.to);
       const finalBoard = aiResult.newBoard;
 
       const aiMoveRecord: MoveRecord['move'] = {
-        from: searchResult.move.from,
-        to: searchResult.move.to,
-        piece: searchResult.move.piece,
+        from: aiMove.from,
+        to: aiMove.to,
+        piece: aiMove.piece,
         captured: aiResult.captured?.type,
       };
 
@@ -301,11 +342,13 @@ router.post('/move', (req: Request, res: Response) => {
 
       const response: MoveResponse = {
         success: true,
-        aiMove: searchResult.move,
+        aiMove,
         gameStatus: finalStatus,
-        evalScore: searchResult.score,
+        evalScore: aiScore,
         fen: finalFen,
         aiMode: session.aiMode,
+        thinking,
+        fallbackUsed,
       };
 
       return res.json(response);
@@ -322,6 +365,7 @@ router.post('/move', (req: Request, res: Response) => {
       evalScore: 0,
       fen: fenAfterUser,
       aiMode: session.aiMode,
+      fallbackUsed,
     };
 
     return res.json(response);
