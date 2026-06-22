@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, memo } from 'react';
 import type { MoveRecord, PieceColor } from '@chess/shared';
 import { PIECE_NAMES } from '@chess/shared';
 
@@ -26,7 +26,7 @@ function formatMove(record: MoveRecord, color: PieceColor): string {
 /**
  * 走法记录 — 展示每回合的红/黑走法，自动滚到底部。
  */
-export default function MoveHistory({ moves, isMobile = false }: MoveHistoryProps) {
+const MoveHistory = memo(function MoveHistory({ moves, isMobile = false }: MoveHistoryProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // 自动滚动到底部
@@ -84,4 +84,6 @@ export default function MoveHistory({ moves, isMobile = false }: MoveHistoryProp
       ))}
     </div>
   );
-}
+});
+
+export default MoveHistory;

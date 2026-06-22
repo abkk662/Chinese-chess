@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useMemo, memo } from 'react';
 import { Circle, Text, Group, Rect } from 'react-konva';
 import Konva from 'konva';
 import type { Board, PieceColor, Position, Piece } from '@chess/shared';
@@ -55,7 +55,7 @@ function boardKey(row: number, col: number): string {
   return `${row},${col}`;
 }
 
-export default function PieceLayer({
+const PieceLayer = memo(function PieceLayer({
   board,
   offsetX,
   offsetY,
@@ -136,206 +136,215 @@ export default function PieceLayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [board, offsetX, offsetY, cellSize, riverGap]);
 
-  const pieces: React.ReactElement[] = [];
+  // useMemo 缓存棋子元素数组，避免每次渲染重新创建 Konva 元素
+  const pieces = useMemo(() => {
+    const elements: React.ReactElement[] = [];
 
-  for (let row = 0; row < board.length; row++) {
-    for (let col = 0; col < board[row].length; col++) {
-      const piece: Piece | null = board[row][col];
-      if (!piece) continue;
+    for (let row = 0; row < board.length; row++) {
+      for (let col = 0; col < board[row].length; col++) {
+        const piece: Piece | null = board[row][col];
+        if (!piece) continue;
 
-      const cx = offsetX + col * cellSize;
-      const cy = offsetY + row * cellSize + (row >= 5 ? riverGap : 0);
-      const key = boardKey(row, col);
+        const cx = offsetX + col * cellSize;
+        const cy = offsetY + row * cellSize + (row >= 5 ? riverGap : 0);
+        const key = boardKey(row, col);
 
-      // 设置 ref 回调以捕获 Konva Group 实例
-      const setRef = (node: Konva.Group | null) => {
-        if (node) {
-          groupRefMap.current.set(key, node);
-        } else {
-          groupRefMap.current.delete(key);
-        }
-      };
-
-      const isSelfPiece = piece.color === playerColor;
-      const isHovered =
-        hoveredPos !== null &&
-        hoveredPos.row === row &&
-        hoveredPos.col === col;
-
-      pieces.push(
-        <Group
-          key={key}
-          ref={setRef}
-          x={cx}
-          y={cy}
-          onMouseEnter={
-            isSelfPiece
-              ? () => {
-                  setHoveredPos({ row, col });
-                  const group = groupRefMap.current.get(key);
-                  if (group) {
-                    group.to({
-                      scaleX: 1.08,
-                      scaleY: 1.08,
-                      duration: 0.1,
-                      easing: Konva.Easings.EaseOut,
-                    });
-                  }
-                }
-              : undefined
+        // 设置 ref 回调以捕获 Konva Group 实例
+        const setRef = (node: Konva.Group | null) => {
+          if (node) {
+            groupRefMap.current.set(key, node);
+          } else {
+            groupRefMap.current.delete(key);
           }
-          onMouseLeave={
-            isSelfPiece
-              ? () => {
-                  setHoveredPos(null);
-                  const group = groupRefMap.current.get(key);
-                  if (group) {
-                    group.to({
-                      scaleX: 1,
-                      scaleY: 1,
-                      duration: 0.1,
-                      easing: Konva.Easings.EaseOut,
-                    });
-                  }
-                }
-              : undefined
-          }
-        >
-          {/* ---- 底面暗色阴影 ---- */}
-          <Circle
-            x={1}
-            y={1.5}
-            radius={pieceRadius + 1}
-            fill="rgba(0,0,0,0.15)"
-            listening={false}
-          />
+        };
 
-          {/* ---- 主体圆（径向渐变） ---- */}
-          <Circle
-            x={0}
-            y={0}
-            radius={pieceRadius}
-            fillRadialGradientStartPoint={{ x: -pieceRadius * 0.3, y: -pieceRadius * 0.3 }}
-            fillRadialGradientEndPoint={{ x: pieceRadius * 0.7, y: pieceRadius * 0.7 }}
-            fillRadialGradientColorStops={
-              piece.color === 'red' ? RED_GRADIENT_STOPS : BLACK_GRADIENT_STOPS
+        const isSelfPiece = piece.color === playerColor;
+        const isHovered =
+          hoveredPos !== null &&
+          hoveredPos.row === row &&
+          hoveredPos.col === col;
+
+        elements.push(
+          <Group
+            key={key}
+            ref={setRef}
+            x={cx}
+            y={cy}
+            onMouseEnter={
+              isSelfPiece
+                ? () => {
+                    setHoveredPos({ row, col });
+                    const group = groupRefMap.current.get(key);
+                    if (group) {
+                      group.to({
+                        scaleX: 1.08,
+                        scaleY: 1.08,
+                        duration: 0.1,
+                        easing: Konva.Easings.EaseOut,
+                      });
+                    }
+                  }
+                : undefined
             }
-            stroke={STROKE_COLOR}
-            strokeWidth={1.5}
-            shadowColor="rgba(0,0,0,0.2)"
-            shadowBlur={3}
-            shadowOffsetX={1}
-            shadowOffsetY={1}
-            listening={false}
-          />
+            onMouseLeave={
+              isSelfPiece
+                ? () => {
+                    setHoveredPos(null);
+                    const group = groupRefMap.current.get(key);
+                    if (group) {
+                      group.to({
+                        scaleX: 1,
+                        scaleY: 1,
+                        duration: 0.1,
+                        easing: Konva.Easings.EaseOut,
+                      });
+                    }
+                  }
+                : undefined
+            }
+          >
+            {/* ---- 底面暗色阴影 ---- */}
+            <Circle
+              x={1}
+              y={1.5}
+              radius={pieceRadius + 1}
+              fill="rgba(0,0,0,0.15)"
+              listening={false}
+            />
 
-          {/* ---- 左上高光层（3D 光泽） ---- */}
-          <Circle
-            x={-pieceRadius * 0.2}
-            y={-pieceRadius * 0.25}
-            radius={pieceRadius * 0.65}
-            fill="white"
-            opacity={0.08}
-            listening={false}
-          />
-
-          {/* ---- 棋子文字 ---- */}
-          <Text
-            x={-pieceRadius}
-            y={-pieceRadius}
-            width={pieceRadius * 2}
-            height={pieceRadius * 2}
-            text={PIECE_NAMES[piece.color][piece.type]}
-            fontSize={cellSize * 0.55}
-            fill={textFill(piece.color)}
-            fontFamily="'KaiTi', '楷体', 'Noto Serif SC', serif"
-            fontStyle="bold"
-            align="center"
-            verticalAlign="middle"
-            listening={false}
-          />
-
-          {/* ---- hover 蓝色外发光环 ---- */}
-          {isHovered && (
+            {/* ---- 主体圆（径向渐变） ---- */}
             <Circle
               x={0}
               y={0}
-              radius={pieceRadius + 2}
-              stroke="rgba(100, 180, 255, 0.5)"
-              strokeWidth={2}
+              radius={pieceRadius}
+              fillRadialGradientStartPoint={{ x: -pieceRadius * 0.3, y: -pieceRadius * 0.3 }}
+              fillRadialGradientEndPoint={{ x: pieceRadius * 0.7, y: pieceRadius * 0.7 }}
+              fillRadialGradientColorStops={
+                piece.color === 'red' ? RED_GRADIENT_STOPS : BLACK_GRADIENT_STOPS
+              }
+              stroke={STROKE_COLOR}
+              strokeWidth={1.5}
+              shadowColor="rgba(0,0,0,0.2)"
+              shadowBlur={3}
+              shadowOffsetX={1}
+              shadowOffsetY={1}
               listening={false}
             />
-          )}
 
-          {/* ---- 选中高亮环 ---- */}
-          {selectedPiece &&
-            selectedPiece.row === row &&
-            selectedPiece.col === col && (
+            {/* ---- 左上高光层（3D 光泽） ---- */}
+            <Circle
+              x={-pieceRadius * 0.2}
+              y={-pieceRadius * 0.25}
+              radius={pieceRadius * 0.65}
+              fill="white"
+              opacity={0.08}
+              listening={false}
+            />
+
+            {/* ---- 棋子文字 ---- */}
+            <Text
+              x={-pieceRadius}
+              y={-pieceRadius}
+              width={pieceRadius * 2}
+              height={pieceRadius * 2}
+              text={PIECE_NAMES[piece.color][piece.type]}
+              fontSize={cellSize * 0.55}
+              fill={textFill(piece.color)}
+              fontFamily="'KaiTi', '楷体', 'Noto Serif SC', serif"
+              fontStyle="bold"
+              align="center"
+              verticalAlign="middle"
+              listening={false}
+            />
+
+            {/* ---- hover 蓝色外发光环 ---- */}
+            {isHovered && (
               <Circle
                 x={0}
                 y={0}
-                radius={pieceRadius + 4}
-                stroke="#FFD700"
-                strokeWidth={3}
+                radius={pieceRadius + 2}
+                stroke="rgba(100, 180, 255, 0.5)"
+                strokeWidth={2}
                 listening={false}
               />
             )}
-        </Group>,
-      );
-    }
-  }
 
-  // ─── 上一步走法标记 ─────────────────────────────────────────────
-  const markers: React.ReactElement[] = [];
-
-  if (lastMove) {
-    const markerSize = cellSize * 0.25;
-    const halfMarker = markerSize / 2;
-
-    // from 位置
-    {
-      const mx = offsetX + lastMove.from.col * cellSize - halfMarker;
-      const my =
-        offsetY +
-        lastMove.from.row * cellSize +
-        (lastMove.from.row >= 5 ? riverGap : 0) -
-        halfMarker;
-      markers.push(
-        <Rect
-          key="lastmove-from"
-          x={mx}
-          y={my}
-          width={markerSize}
-          height={markerSize}
-          fill="rgba(255, 215, 0, 0.6)"
-          cornerRadius={2}
-          listening={false}
-        />,
-      );
+            {/* ---- 选中高亮环 ---- */}
+            {selectedPiece &&
+              selectedPiece.row === row &&
+              selectedPiece.col === col && (
+                <Circle
+                  x={0}
+                  y={0}
+                  radius={pieceRadius + 4}
+                  stroke="#FFD700"
+                  strokeWidth={3}
+                  listening={false}
+                />
+              )}
+          </Group>,
+        );
+      }
     }
 
-    // to 位置
-    {
-      const mx = offsetX + lastMove.to.col * cellSize - halfMarker;
-      const my =
-        offsetY +
-        lastMove.to.row * cellSize +
-        (lastMove.to.row >= 5 ? riverGap : 0) -
-        halfMarker;
-      markers.push(
-        <Rect
-          key="lastmove-to"
-          x={mx}
-          y={my}
-          width={markerSize}
-          height={markerSize}
-          fill="rgba(255, 215, 0, 0.6)"
-          cornerRadius={2}
-          listening={false}
-        />,
-      );
+    return elements;
+  }, [board, cellSize, pieceRadius, riverGap, offsetX, offsetY, selectedPiece, playerColor, hoveredPos, lastMove]);
+
+  // ─── 上一步走法标记 — useMemo 缓存 ─────────────────────────────────
+  const markers = useMemo(() => {
+    const marks: React.ReactElement[] = [];
+
+    if (lastMove) {
+      const markerSize = cellSize * 0.25;
+      const halfMarker = markerSize / 2;
+
+      // from 位置
+      {
+        const mx = offsetX + lastMove.from.col * cellSize - halfMarker;
+        const my =
+          offsetY +
+          lastMove.from.row * cellSize +
+          (lastMove.from.row >= 5 ? riverGap : 0) -
+          halfMarker;
+        marks.push(
+          <Rect
+            key="lastmove-from"
+            x={mx}
+            y={my}
+            width={markerSize}
+            height={markerSize}
+            fill="rgba(255, 215, 0, 0.6)"
+            cornerRadius={2}
+            listening={false}
+          />,
+        );
+      }
+
+      // to 位置
+      {
+        const mx = offsetX + lastMove.to.col * cellSize - halfMarker;
+        const my =
+          offsetY +
+          lastMove.to.row * cellSize +
+          (lastMove.to.row >= 5 ? riverGap : 0) -
+          halfMarker;
+        marks.push(
+          <Rect
+            key="lastmove-to"
+            x={mx}
+            y={my}
+            width={markerSize}
+            height={markerSize}
+            fill="rgba(255, 215, 0, 0.6)"
+            cornerRadius={2}
+            listening={false}
+          />,
+        );
+      }
     }
-  }
+
+    return marks;
+  }, [lastMove, offsetX, offsetY, cellSize, riverGap]);
 
   return (
     <Group>
@@ -343,4 +352,6 @@ export default function PieceLayer({
       {markers}
     </Group>
   );
-}
+});
+
+export default PieceLayer;

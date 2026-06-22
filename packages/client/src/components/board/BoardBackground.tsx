@@ -1,5 +1,5 @@
-import { type ReactElement } from 'react';
-import { Rect, Line, Text, Group } from 'react-konva';
+import { type ReactElement, memo } from 'react';
+import { Rect, Line, Text, Group, Layer } from 'react-konva';
 import { BOARD_ROWS, BOARD_COLS } from '@chess/shared';
 import BoardBorder from './BoardBorder';
 import WoodTexture from './WoodTexture';
@@ -23,7 +23,7 @@ interface BoardBackgroundProps {
 const GRID_COLOR = '#5D4037';
 const BOARD_FILL = '#DEB887';
 
-export default function BoardBackground({ x, y, cellSize, riverGap }: BoardBackgroundProps) {
+const BoardBackground = memo(function BoardBackground({ x, y, cellSize, riverGap }: BoardBackgroundProps) {
   const boardWidth = 8 * cellSize;
   const boardHeight = 9 * cellSize + riverGap;
 
@@ -182,7 +182,7 @@ export default function BoardBackground({ x, y, cellSize, riverGap }: BoardBackg
   }
 
   return (
-    <Group>
+    <Group listening={false}>
       {/* 最底层：装饰边框 */}
       <BoardBorder x={x} y={y} boardWidth={boardWidth} boardHeight={boardHeight} />
       {/* 底板底色 */}
@@ -196,4 +196,6 @@ export default function BoardBackground({ x, y, cellSize, riverGap }: BoardBackg
       {PalaceLines}
     </Group>
   );
-}
+});
+
+export default BoardBackground;

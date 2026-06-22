@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 
 interface EvalBarProps {
   score: number | null;
@@ -7,7 +7,7 @@ interface EvalBarProps {
 /**
  * 局面评估条 — 水平进度条，红色方优势向右偏，黑色方优势向左偏。
  */
-export default function EvalBar({ score }: EvalBarProps) {
+const EvalBar = memo(function EvalBar({ score }: EvalBarProps) {
   if (score === null) {
     return (
       <div className="mb-3">
@@ -55,4 +55,6 @@ export default function EvalBar({ score }: EvalBarProps) {
       </div>
     </div>
   );
-}
+});
+
+export default EvalBar;

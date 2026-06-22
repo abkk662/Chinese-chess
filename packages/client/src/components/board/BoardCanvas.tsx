@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo, memo } from 'react';
 import { Stage, Layer, Circle } from 'react-konva';
 import type Konva from 'konva';
 import type { Board, PieceColor, Position } from '@chess/shared';
@@ -84,7 +84,7 @@ function pixelToBoard(
   return { row, col };
 }
 
-export default function BoardCanvas({
+const BoardCanvas = memo(function BoardCanvas({
   board,
   selectedPiece,
   legalMoves,
@@ -128,44 +128,48 @@ export default function BoardCanvas({
     [flipped, onSquareClick, padding, cellSize, riverGap],
   );
 
-  // 合法走法指示器
-  const legalMoveIndicators: React.ReactElement[] = [];
+  // 合法走法指示器 — useMemo 缓存避免每次渲染重新创建
+  const legalMoveIndicators = useMemo(() => {
+    const indicators: React.ReactElement[] = [];
 
-  for (const move of legalMoves) {
-    const cx = padding + move.col * cellSize;
-    const cy =
-      padding + move.row * cellSize + (move.row >= 5 ? riverGap : 0);
+    for (const move of legalMoves) {
+      const cx = padding + move.col * cellSize;
+      const cy =
+        padding + move.row * cellSize + (move.row >= 5 ? riverGap : 0);
 
-    const targetPiece = board[move.row]?.[move.col];
+      const targetPiece = board[move.row]?.[move.col];
 
-    if (targetPiece) {
-      // 吃子位置：红色虚线圆环
-      legalMoveIndicators.push(
-        <Circle
-          key={`legal-capture-${move.row}-${move.col}`}
-          x={cx}
-          y={cy}
-          radius={pieceRadius}
-          stroke={CAPTURE_RING_COLOR}
-          strokeWidth={Math.max(2, Math.round(3 * ratio))}
-          dash={[Math.round(6 * ratio), Math.round(4 * ratio)]}
-          listening={false}
-        />,
-      );
-    } else {
-      // 空格位置：实心小绿圆点
-      legalMoveIndicators.push(
-        <Circle
-          key={`legal-move-${move.row}-${move.col}`}
-          x={cx}
-          y={cy}
-          radius={moveDotRadius}
-          fill={MOVE_DOT_COLOR}
-          listening={false}
-        />,
-      );
+      if (targetPiece) {
+        // 吃子位置：红色虚线圆环
+        indicators.push(
+          <Circle
+            key={`legal-capture-${move.row}-${move.col}`}
+            x={cx}
+            y={cy}
+            radius={pieceRadius}
+            stroke={CAPTURE_RING_COLOR}
+            strokeWidth={Math.max(2, Math.round(3 * ratio))}
+            dash={[Math.round(6 * ratio), Math.round(4 * ratio)]}
+            listening={false}
+          />,
+        );
+      } else {
+        // 空格位置：实心小绿圆点
+        indicators.push(
+          <Circle
+            key={`legal-move-${move.row}-${move.col}`}
+            x={cx}
+            y={cy}
+            radius={moveDotRadius}
+            fill={MOVE_DOT_COLOR}
+            listening={false}
+          />,
+        );
+      }
     }
-  }
+
+    return indicators;
+  }, [legalMoves, board, cellSize, padding, riverGap, pieceRadius, moveDotRadius, ratio]);
 
   return (
     <Stage
@@ -174,7 +178,7 @@ export default function BoardCanvas({
       onClick={handleStageClick}
     >
       {/* Layer 1: 棋盘底板 */}
-      <Layer>
+      <Layer imageSmoothingEnabled={false}>
         <BoardBackground
           x={padding}
           y={padding}
@@ -202,4 +206,6 @@ export default function BoardCanvas({
       </Layer>
     </Stage>
   );
-}
+});
+
+export default BoardCanvas;
