@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Board, PieceColor, Position, GameStatus, MoveRecord, AiMode, LlmConfig, GameConfig } from '@chess/shared';
 import type { SoundEvent } from '../hooks/use-chess-sound';
-import { INITIAL_BOARD } from '@chess/shared';
+import { INITIAL_BOARD, PIECE_NAMES } from '@chess/shared';
 import {
   getLegalMoves,
   isMoveLegal,
@@ -45,6 +45,15 @@ interface GameState {
   startNewGame: (userSide: PieceColor) => Promise<void>;
   setLlmConfig: (config: LlmConfig) => void;
   setAiMode: (mode: AiMode) => void;
+
+  /** 认输：调用 API 结束对局，AI 获胜。 */
+  resignGame: () => Promise<void>;
+
+  /** 求和：向 AI 提出和棋请求，展示接受/拒绝结果。 */
+  offerDraw: () => Promise<void>;
+
+  /** 导出棋谱：生成文本格式棋谱并触发浏览器下载。 */
+  exportGameRecord: () => void;
 }
 
 /**
@@ -480,5 +489,137 @@ export const useGameStore = create<GameState>()((set, get) => ({
   /** 设置 AI 模式 */
   setAiMode: (mode: AiMode) => {
     set({ aiMode: mode });
+  },
+
+  // ===== 求和 / 认输 / 导出 =====
+
+  /**
+   * 认输：调用 API 结束对局，AI 获胜。
+   * 使用 window.confirm 做二次确认。
+   */
+  resignGame: async () => {
+    const state = get();
+    if (!state.gameId) return;
+
+    if (!window.confirm('确定要认输吗？')) return;
+
+    try {
+      const { resign } = await import('../services/api-client');
+      const response = await resign(state.gameId);
+      set({
+        gameStatus: response.gameStatus,
+        isThinking: false,
+        thinking: null,
+        fallbackUsed: false,
+      });
+      triggerSound(set, get, 'checkmate');
+    } catch (error) {
+      console.error('认输失败:', error);
+    }
+  },
+
+  /**
+   * 求和：向 AI 提出和棋请求，展示接受/拒绝结果。
+   * 使用 window.confirm 做二次确认。
+   */
+  offerDraw: async () => {
+    const state = get();
+    if (!state.gameId) return;
+
+    if (!window.confirm('确定要向 AI 求和吗？')) return;
+
+    try {
+      const { offerDraw: apiOfferDraw } = await import('../services/api-client');
+      const response = await apiOfferDraw(state.gameId);
+
+      if (response.accepted) {
+        window.alert('AI 接受求和，双方和棋！');
+        set({
+          gameStatus: response.gameStatus ?? 'draw',
+          evalScore: response.evalScore,
+          isThinking: false,
+          thinking: null,
+          fallbackUsed: false,
+        });
+        if (response.accepted) {
+          triggerSound(set, get, 'draw');
+        }
+      } else {
+        window.alert(response.reason ?? 'AI 拒绝求和');
+      }
+    } catch (error) {
+      console.error('求和请求失败:', error);
+    }
+  },
+
+  /**
+   * 导出棋谱：生成文本格式棋谱并触发浏览器下载。
+   */
+  exportGameRecord: () => {
+    const { moveHistory, gameStatus, userSide, aiMode } = get();
+
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const sideLabel = userSide === 'red' ? '红方' : '黑方';
+    const modeLabel = aiMode === 'llm' ? 'LLM 对战' : '引擎对战';
+
+    let resultLabel: string;
+    if (gameStatus === 'red_win') {
+      resultLabel = userSide === 'red' ? '玩家胜' : 'AI 胜';
+    } else if (gameStatus === 'black_win') {
+      resultLabel = userSide === 'black' ? '玩家胜' : 'AI 胜';
+    } else if (gameStatus === 'draw') {
+      resultLabel = '和棋';
+    } else {
+      resultLabel = '进行中';
+    }
+
+    const lines: string[] = [
+      '中国象棋对局记录',
+      '================',
+      `日期: ${dateStr}`,
+      `执方: ${sideLabel}`,
+      `模式: ${modeLabel}`,
+      `结果: ${resultLabel}`,
+      '',
+    ];
+
+    // 按回合分组：每 2 步为一回合（红方先手，偶数索引=红，奇数索引=黑）
+    for (let i = 0; i < moveHistory.length; i += 2) {
+      const roundNumber = Math.floor(i / 2) + 1;
+      const moveStr = String(roundNumber).padStart(3, ' ');
+
+      const moveA = moveHistory[i];
+      const colorA: PieceColor = i % 2 === 0 ? 'red' : 'black';
+      const pieceNameA = PIECE_NAMES[colorA][moveA.move.piece];
+      const fromA = `(${moveA.move.from.row},${moveA.move.from.col})`;
+      const toA = `(${moveA.move.to.row},${moveA.move.to.col})`;
+      const redPart = `${pieceNameA}${fromA}→${toA}`;
+
+      let blackPart = '';
+      if (i + 1 < moveHistory.length) {
+        const moveB = moveHistory[i + 1];
+        const colorB: PieceColor = (i + 1) % 2 === 0 ? 'red' : 'black';
+        const pieceNameB = PIECE_NAMES[colorB][moveB.move.piece];
+        const fromB = `(${moveB.move.from.row},${moveB.move.from.col})`;
+        const toB = `(${moveB.move.to.row},${moveB.move.to.col})`;
+        blackPart = pieceNameB + fromB + '→' + toB;
+      }
+
+      lines.push(`${moveStr}. ${redPart.padEnd(20)}${blackPart}`);
+    }
+
+    const text = lines.join('\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chess-record-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   },
 }));

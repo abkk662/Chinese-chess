@@ -10,6 +10,8 @@ import type {
   UndoResponse,
   ResignRequest,
   ResignResponse,
+  DrawOfferRequest,
+  DrawOfferResponse,
   LlmConfig,
   LlmTestResponse,
   LlmStreamEvent,
@@ -77,6 +79,12 @@ export async function undoMove(gameId: string): Promise<UndoResponse> {
 export async function resign(gameId: string): Promise<ResignResponse> {
   const body: ResignRequest = { gameId };
   return apiCall<ResignResponse>('/game/resign', body);
+}
+
+/** 求和 */
+export async function offerDraw(gameId: string): Promise<DrawOfferResponse> {
+  const body: DrawOfferRequest = { gameId };
+  return apiCall<DrawOfferResponse>('/game/draw', body);
 }
 
 /** 测试 LLM 连接 */

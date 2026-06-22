@@ -18,18 +18,28 @@ export default function SidePanel({ onOpenSettings }: SidePanelProps) {
   const gameStatus = useGameStore((s) => s.gameStatus);
   const newGame = useGameStore((s) => s.newGame);
   const undoMove = useGameStore((s) => s.undoMove);
+  const resignGame = useGameStore((s) => s.resignGame);
+  const offerDraw = useGameStore((s) => s.offerDraw);
+  const exportGameRecord = useGameStore((s) => s.exportGameRecord);
   const evalScore = useGameStore((s) => s.evalScore);
   const isThinking = useGameStore((s) => s.isThinking);
+  const isAnimating = useGameStore((s) => s.isAnimating);
   const thinking = useGameStore((s) => s.thinking);
   const fallbackUsed = useGameStore((s) => s.fallbackUsed);
   const gameId = useGameStore((s) => s.gameId);
   const aiMode = useGameStore((s) => s.aiMode);
 
+  const isGameOver =
+    gameStatus === 'red_win' ||
+    gameStatus === 'black_win' ||
+    gameStatus === 'draw';
+
   const canUndo =
-    moveHistory.length > 0 &&
-    gameStatus !== 'red_win' &&
-    gameStatus !== 'black_win' &&
-    gameStatus !== 'draw';
+    moveHistory.length > 0 && !isGameOver;
+
+  const canAct = !!gameId && !isGameOver && !isThinking && !isAnimating;
+
+  const hasMoves = moveHistory.length > 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -65,7 +75,12 @@ export default function SidePanel({ onOpenSettings }: SidePanelProps) {
       <ActionButtons
         onNewGame={newGame}
         onUndo={undoMove}
+        onResign={resignGame}
+        onOfferDraw={offerDraw}
+        onExport={exportGameRecord}
         canUndo={canUndo}
+        canAct={canAct}
+        hasMoves={hasMoves}
       />
     </div>
   );
