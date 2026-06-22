@@ -187,3 +187,23 @@ export interface LlmStreamEvent {
   move?: Move;             // move 时有走法
   error?: string;          // error 时有错误描述
 }
+
+// ===== Phase 4: 求和协议类型 =====
+
+/** POST /api/game/draw 请求 */
+export interface DrawOfferRequest {
+  gameId: string;
+}
+
+/** POST /api/game/draw 响应 */
+export interface DrawOfferResponse {
+  success: boolean;
+  /** 求和是否被接受 */
+  accepted: boolean;
+  /** AI 拒绝时的原因描述 */
+  reason?: string;
+  /** 当前局面评估分数（厘兵） */
+  evalScore: number;
+  /** 被接受时：新的 gameStatus */
+  gameStatus?: GameStatus;
+}
