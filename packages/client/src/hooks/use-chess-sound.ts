@@ -8,6 +8,21 @@ export type SoundEvent = 'move' | 'capture' | 'check' | 'checkmate' | 'draw';
 /** Howl 实例缓存，避免重复合成 */
 const howlCache = new Map<SoundEvent, Howl>();
 
+/** 已创建的 Blob URL 集合，用于卸载时统一吊销 */
+const blobUrls = new Set<string>();
+
+/** 模块级 OfflineAudioContext（懒初始化），用于所有音效合成。
+ *  OfflineAudioContext 不占用真实音频设备，天然适合离线 Buffer 合成，
+ *  且只创建一次，避免了普通 AudioContext 的重复创建/销毁开销。
+ *  length=44100 即 1 秒，足够覆盖所有音效（最长 0.4s）。 */
+let _offlineCtx: OfflineAudioContext | null = null;
+function getOfflineCtx(sampleRate = 44100): OfflineAudioContext {
+  if (!_offlineCtx) {
+    _offlineCtx = new OfflineAudioContext(1, sampleRate, sampleRate);
+  }
+  return _offlineCtx;
+}
+
 /**
  * 将 AudioBuffer 转换为 WAV Blob，再生成 Blob URL。
  * Howler.js 需要 URL 作为音源，因此需要做一步转换。
@@ -66,164 +81,154 @@ function writeString(view: DataView, offset: number, str: string): void {
 }
 
 /**
- * 使用 Web Audio API 合成音效并返回 Howl 实例。
- * 每种音效合成后缓存，避免重复创建 AudioContext / AudioBuffer。
+ * 合成音效，直接返回可播放的 Howl 实例。
+ * 使用 OfflineAudioContext 进行离线合成（不消耗真实音频设备），
+ * 合成后转为 WAV Blob URL 供 Howler.js 使用。
+ * 每种音效仅合成一次，结果缓存于 howlCache。
  */
-function synthesizeSound(
-  ctx: AudioContext,
-  event: SoundEvent,
-): AudioBuffer {
-  const sampleRate = ctx.sampleRate;
-
-  switch (event) {
-    case 'move': {
-      // 低沉短促的"嗒"声 — 300Hz 正弦波，持续 80ms，快速衰减
-      const duration = 0.08;
-      const length = Math.ceil(sampleRate * duration);
-      const buffer = ctx.createBuffer(1, length, sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < length; i++) {
-        const t = i / sampleRate;
-        const envelope = Math.exp(-t * 40); // 快速衰减
-        data[i] = Math.sin(2 * Math.PI * 300 * t) * envelope * 0.3;
-      }
-      return buffer;
-    }
-
-    case 'capture': {
-      // 吃子声 — 600Hz→200Hz 降频扫频 + 白噪声脉冲，持续 150ms
-      const duration = 0.15;
-      const length = Math.ceil(sampleRate * duration);
-      const buffer = ctx.createBuffer(1, length, sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < length; i++) {
-        const t = i / sampleRate;
-        const progress = t / duration;
-        // 扫频：600Hz 降到 200Hz
-        const freq = 600 - 400 * progress;
-        const envelope = Math.exp(-t * 25);
-
-        // 正弦波主体
-        let sample = Math.sin(2 * Math.PI * freq * t) * envelope * 0.25;
-
-        // 白噪声脉冲（前 30ms）模拟木质撞击
-        if (t < 0.03) {
-          const noiseEnvelope = 1 - t / 0.03;
-          sample += (Math.random() * 2 - 1) * noiseEnvelope * 0.2;
-        }
-
-        data[i] = sample;
-      }
-      return buffer;
-    }
-
-    case 'check': {
-      // 将军警告 — 800Hz + 1200Hz 双音叠加，200ms，两声短促
-      const totalDuration = 0.4; // 两声 + 间隙
-      const length = Math.ceil(sampleRate * totalDuration);
-      const buffer = ctx.createBuffer(1, length, sampleRate);
-      const data = buffer.getChannelData(0);
-
-      const beepDuration = 0.08;
-      const gapBetween = 0.06;
-      const beepLength = Math.ceil(sampleRate * beepDuration);
-      const secondStart = Math.ceil(sampleRate * (beepDuration + gapBetween));
-
-      for (let i = 0; i < length; i++) {
-        const t = i / sampleRate;
-        let sample = 0;
-
-        // First beep
-        if (i < beepLength) {
-          const localT = t;
-          const envelope = Math.exp(-localT * 35);
-          sample += (Math.sin(2 * Math.PI * 800 * localT) * 0.18 +
-                     Math.sin(2 * Math.PI * 1200 * localT) * 0.12) * envelope;
-        }
-
-        // Second beep
-        if (i >= secondStart && i < secondStart + beepLength) {
-          const localT = t - (beepDuration + gapBetween);
-          const envelope = Math.exp(-localT * 35);
-          sample += (Math.sin(2 * Math.PI * 800 * localT) * 0.18 +
-                     Math.sin(2 * Math.PI * 1200 * localT) * 0.12) * envelope;
-        }
-
-        data[i] = sample;
-      }
-      return buffer;
-    }
-
-    case 'checkmate': {
-      // 胜利号角 — C-E-G 大三和弦琶音（523/659/784Hz），每音 120ms，共 360ms
-      const noteDuration = 0.12;
-      const totalDuration = 0.36;
-      const length = Math.ceil(sampleRate * totalDuration);
-      const buffer = ctx.createBuffer(1, length, sampleRate);
-      const data = buffer.getChannelData(0);
-
-      const freqs = [523, 659, 784]; // C5, E5, G5
-      const noteLength = Math.ceil(sampleRate * noteDuration);
-
-      for (let i = 0; i < length; i++) {
-        const t = i / sampleRate;
-        const noteIndex = Math.min(Math.floor(t / noteDuration), 2);
-        const noteStart = noteIndex * noteDuration;
-        const localT = t - noteStart / sampleRate;
-        const envelope = Math.exp(-localT * 8); // 缓慢衰减
-        data[i] = Math.sin(2 * Math.PI * freqs[noteIndex] * localT) * envelope * 0.25;
-      }
-      return buffer;
-    }
-
-    case 'draw': {
-      // 和棋 — 440Hz 纯音，持续 300ms，渐弱
-      const duration = 0.3;
-      const length = Math.ceil(sampleRate * duration);
-      const buffer = ctx.createBuffer(1, length, sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < length; i++) {
-        const t = i / sampleRate;
-        const envelope = 1 - t / duration; // 线性渐弱
-        data[i] = Math.sin(2 * Math.PI * 440 * t) * envelope * 0.2;
-      }
-      return buffer;
-    }
-  }
-}
-
-/**
- * 获取或创建音效 Howl 实例。
- * 首次调用时合成音效 → 缓存 Howl，后续直接复用缓存。
- */
-function getSoundHowl(event: SoundEvent): Howl | null {
+function synthesizeAndCacheHowl(event: SoundEvent): Howl | null {
   const cached = howlCache.get(event);
   if (cached) return cached;
 
   try {
-    // 每次合成创建一个短生命周期的 AudioContext
-    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const buffer = synthesizeSound(ctx, event);
+    const sampleRate = 44100;
+    const ctx = getOfflineCtx(sampleRate);
+
+    let buffer: AudioBuffer;
+
+    switch (event) {
+      case 'move': {
+        // 低沉短促的"嗒"声 — 300Hz 正弦波，持续 80ms，快速衰减
+        const duration = 0.08;
+        const length = Math.ceil(sampleRate * duration);
+        buffer = ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+          const t = i / sampleRate;
+          const envelope = Math.exp(-t * 40);
+          data[i] = Math.sin(2 * Math.PI * 300 * t) * envelope * 0.3;
+        }
+        break;
+      }
+
+      case 'capture': {
+        // 吃子声 — 600Hz→200Hz 降频扫频 + 白噪声脉冲，持续 150ms
+        const duration = 0.15;
+        const length = Math.ceil(sampleRate * duration);
+        buffer = ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+          const t = i / sampleRate;
+          const progress = t / duration;
+          const freq = 600 - 400 * progress;
+          const envelope = Math.exp(-t * 25);
+          let sample = Math.sin(2 * Math.PI * freq * t) * envelope * 0.25;
+          if (t < 0.03) {
+            const noiseEnvelope = 1 - t / 0.03;
+            sample += (Math.random() * 2 - 1) * noiseEnvelope * 0.2;
+          }
+          data[i] = sample;
+        }
+        break;
+      }
+
+      case 'check': {
+        // 将军警告 — 800Hz + 1200Hz 双音叠加，两声短促
+        const totalDuration = 0.4;
+        const length = Math.ceil(sampleRate * totalDuration);
+        buffer = ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        const beepDuration = 0.08;
+        const gapBetween = 0.06;
+        const beepLength = Math.ceil(sampleRate * beepDuration);
+        const secondStart = Math.ceil(sampleRate * (beepDuration + gapBetween));
+
+        for (let i = 0; i < length; i++) {
+          const t = i / sampleRate;
+          let sample = 0;
+          if (i < beepLength) {
+            const envelope = Math.exp(-t * 35);
+            sample += (Math.sin(2 * Math.PI * 800 * t) * 0.18 +
+                       Math.sin(2 * Math.PI * 1200 * t) * 0.12) * envelope;
+          }
+          if (i >= secondStart && i < secondStart + beepLength) {
+            const localT = t - (beepDuration + gapBetween);
+            const envelope = Math.exp(-localT * 35);
+            sample += (Math.sin(2 * Math.PI * 800 * localT) * 0.18 +
+                       Math.sin(2 * Math.PI * 1200 * localT) * 0.12) * envelope;
+          }
+          data[i] = sample;
+        }
+        break;
+      }
+
+      case 'checkmate': {
+        // 胜利号角 — C-E-G 大三和弦琶音（523/659/784Hz），每音 120ms，共 360ms
+        const noteDuration = 0.12;
+        const totalDuration = 0.36;
+        const length = Math.ceil(sampleRate * totalDuration);
+        buffer = ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        const freqs = [523, 659, 784]; // C5, E5, G5
+
+        for (let i = 0; i < length; i++) {
+          const t = i / sampleRate;
+          const noteIndex = Math.min(Math.floor(t / noteDuration), 2);
+          // noteStart 已经是秒（0, 0.12, 0.24），直接用作偏移
+          const noteStart = noteIndex * noteDuration;
+          const localT = t - noteStart;
+          const envelope = Math.exp(-localT * 8);
+          data[i] = Math.sin(2 * Math.PI * freqs[noteIndex] * localT) * envelope * 0.25;
+        }
+        break;
+      }
+
+      case 'draw': {
+        // 和棋 — 440Hz 纯音，持续 300ms，渐弱
+        const duration = 0.3;
+        const length = Math.ceil(sampleRate * duration);
+        buffer = ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+          const t = i / sampleRate;
+          const envelope = 1 - t / duration;
+          data[i] = Math.sin(2 * Math.PI * 440 * t) * envelope * 0.2;
+        }
+        break;
+      }
+    }
+
+    // 将 AudioBuffer 转为 WAV Blob → Blob URL
     const blobUrl = audioBufferToBlobUrl(buffer);
+    blobUrls.add(blobUrl);
 
     const howl = new Howl({
       src: [blobUrl],
       format: ['wav'],
       volume: 0.7,
-      html5: true, // 使用 HTML5 Audio 避免一些 Web Audio 兼容问题
+      html5: true,
+      // Blob URL 在 Howl 内部加载完成后即可吊销 ——
+      // html5 模式下 Howler 会立即 fetch 数据，
+      // onload 回调意味着解码也已完成，Blob URL 已不再需要。
+      onload: () => {
+        URL.revokeObjectURL(blobUrl);
+        blobUrls.delete(blobUrl);
+      },
     });
 
     howlCache.set(event, howl);
-
-    // 清理 AudioContext（Howl 已经拿到 Blob URL，不再需要 ctx）
-    ctx.close().catch(() => {});
-
     return howl;
   } catch {
-    // Web Audio API 不可用时静默降级
-    console.warn('[useChessSound] Web Audio API 不可用，音效静默降级');
+    console.warn('[useChessSound] 音效合成失败，静默降级');
     return null;
   }
+}
+
+/**
+ * 获取音效 Howl 实例。首次调用时合成并缓存，后续直接复用缓存。
+ */
+function getSoundHowl(event: SoundEvent): Howl | null {
+  return synthesizeAndCacheHowl(event);
 }
 
 /**
@@ -269,4 +274,18 @@ export function useChessSound(): void {
       }
     }
   }, [gameStatus]);
+
+  // 卸载时清理：释放所有缓存的 Howl 实例并吊销残留的 Blob URL
+  useEffect(() => {
+    return () => {
+      howlCache.forEach((howl) => {
+        howl.unload();
+      });
+      howlCache.clear();
+      blobUrls.forEach((url) => {
+        URL.revokeObjectURL(url);
+      });
+      blobUrls.clear();
+    };
+  }, []);
 }
