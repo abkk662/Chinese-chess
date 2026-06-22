@@ -15,7 +15,7 @@ export interface BoardCanvasProps {
   legalMoves: Position[];
   lastMove: { from: Position; to: Position } | null;
   flipped: boolean;
-  currentPlayer: PieceColor;
+  playerColor: PieceColor;
   onSquareClick: (pos: Position) => void;
 }
 
@@ -83,7 +83,7 @@ export default function BoardCanvas({
   legalMoves,
   lastMove,
   flipped,
-  currentPlayer,
+  playerColor,
   onSquareClick,
 }: BoardCanvasProps) {
   const stageWidth = PADDING * 2 + 8 * CELL_SIZE;
@@ -168,7 +168,7 @@ export default function BoardCanvas({
           pieceRadius={PIECE_RADIUS}
           selectedPiece={selectedPiece}
           lastMove={lastMove}
-          currentPlayer={currentPlayer}
+          playerColor={playerColor}
         />
       </Layer>
     </Stage>

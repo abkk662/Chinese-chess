@@ -19,6 +19,7 @@ export default function GameLayout() {
   const {
     board,
     currentPlayer,
+    userSide,
     gameStatus,
     selectedPiece,
     legalMoves,
@@ -54,7 +55,7 @@ export default function GameLayout() {
           legalMoves={legalMoves}
           lastMove={lastMove}
           flipped={false}
-          currentPlayer={currentPlayer}
+          playerColor={userSide ?? currentPlayer}
           onSquareClick={handleSquareClick}
         />
         <SidePanel onOpenSettings={() => setIsSettingsOpen(true)} />

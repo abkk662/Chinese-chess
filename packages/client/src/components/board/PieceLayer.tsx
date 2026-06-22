@@ -16,7 +16,7 @@ interface PieceLayerProps {
   pieceRadius: number;
   selectedPiece: Position | null;
   lastMove: { from: Position; to: Position } | null;
-  currentPlayer: PieceColor;
+  playerColor: PieceColor;
 }
 
 /** 红黑两色主体的径向渐变色停止点 */
@@ -62,7 +62,7 @@ export default function PieceLayer({
   pieceRadius,
   selectedPiece,
   lastMove,
-  currentPlayer,
+  playerColor,
 }: PieceLayerProps) {
   // —— hover 状态 ——
   const [hoveredPos, setHoveredPos] = useState<Position | null>(null);
@@ -154,7 +154,7 @@ export default function PieceLayer({
         }
       };
 
-      const isSelfPiece = piece.color === currentPlayer;
+      const isSelfPiece = piece.color === playerColor;
       const isHovered =
         hoveredPos !== null &&
         hoveredPos.row === row &&
