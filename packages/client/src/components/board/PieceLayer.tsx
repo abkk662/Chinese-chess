@@ -14,6 +14,7 @@ interface PieceLayerProps {
   offsetY: number;
   cellSize: number;
   pieceRadius: number;
+  riverGap: number;
   selectedPiece: Position | null;
   lastMove: { from: Position; to: Position } | null;
   playerColor: PieceColor;
@@ -23,7 +24,6 @@ interface PieceLayerProps {
 const RED_GRADIENT_STOPS = [0, '#FFF8E1', 0.7, '#D7B56E'];
 const BLACK_GRADIENT_STOPS = [0, '#FFF8E1', 0.7, '#A1887F'];
 const STROKE_COLOR = '#5D4037';
-const RIVER_GAP = 20;
 const ANIM_DURATION = 0.15; // 秒
 
 /** 棋子文字颜色 */
@@ -40,10 +40,11 @@ function calcPos(
   offsetX: number,
   offsetY: number,
   cellSize: number,
+  riverGap: number,
 ): { x: number; y: number } {
   return {
     x: offsetX + col * cellSize,
-    y: offsetY + row * cellSize + (row >= 5 ? RIVER_GAP : 0),
+    y: offsetY + row * cellSize + (row >= 5 ? riverGap : 0),
   };
 }
 
@@ -60,6 +61,7 @@ export default function PieceLayer({
   offsetY,
   cellSize,
   pieceRadius,
+  riverGap,
   selectedPiece,
   lastMove,
   playerColor,
@@ -115,8 +117,8 @@ export default function PieceLayer({
     if (fromKey && toKey && groupRefMap.current.has(toKey)) {
       const [fromRow, fromCol] = fromKey.split(',').map(Number);
       const [toRow, toCol] = toKey.split(',').map(Number);
-      const fromPos = calcPos(fromRow, fromCol, offsetX, offsetY, cellSize);
-      const toPos = calcPos(toRow, toCol, offsetX, offsetY, cellSize);
+      const fromPos = calcPos(fromRow, fromCol, offsetX, offsetY, cellSize, riverGap);
+      const toPos = calcPos(toRow, toCol, offsetX, offsetY, cellSize, riverGap);
 
       const group = groupRefMap.current.get(toKey)!;
 
@@ -132,7 +134,7 @@ export default function PieceLayer({
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [board, offsetX, offsetY, cellSize]);
+  }, [board, offsetX, offsetY, cellSize, riverGap]);
 
   const pieces: React.ReactElement[] = [];
 
@@ -142,7 +144,7 @@ export default function PieceLayer({
       if (!piece) continue;
 
       const cx = offsetX + col * cellSize;
-      const cy = offsetY + row * cellSize + (row >= 5 ? RIVER_GAP : 0);
+      const cy = offsetY + row * cellSize + (row >= 5 ? riverGap : 0);
       const key = boardKey(row, col);
 
       // 设置 ref 回调以捕获 Konva Group 实例
@@ -296,7 +298,7 @@ export default function PieceLayer({
       const my =
         offsetY +
         lastMove.from.row * cellSize +
-        (lastMove.from.row >= 5 ? RIVER_GAP : 0) -
+        (lastMove.from.row >= 5 ? riverGap : 0) -
         halfMarker;
       markers.push(
         <Rect
@@ -318,7 +320,7 @@ export default function PieceLayer({
       const my =
         offsetY +
         lastMove.to.row * cellSize +
-        (lastMove.to.row >= 5 ? RIVER_GAP : 0) -
+        (lastMove.to.row >= 5 ? riverGap : 0) -
         halfMarker;
       markers.push(
         <Rect

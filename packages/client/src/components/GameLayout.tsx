@@ -12,6 +12,22 @@ import { useChessSound } from '../hooks/use-chess-sound';
  * 整体布局 — 棋盘居中，左侧信息栏，右侧面板，全局弹窗。
  * 从 useGameStore 读取全部状态并分发给子组件。
  */
+/**
+ * 根据容器宽度动态计算棋盘单格大小。
+ * - 桌面端（>=1024）：固定 60px
+ * - 平板端（768-1023）：固定 48px
+ * - 移动端（<768）：自适应（32-60px），填满可用空间
+ */
+function calcCellSize(containerWidth: number): number {
+  const maxCell = 60;
+  const minCell = 32;
+  if (containerWidth >= 1024) return maxCell;
+  if (containerWidth >= 768) return 48;
+  // 9 列 + 小留白
+  const fit = Math.floor((containerWidth - 8) / 9);
+  return Math.max(minCell, Math.min(maxCell, fit));
+}
+
 export default function GameLayout() {
   // 挂载音效 Hook（内部监听 store.soundEvent）
   useChessSound();
@@ -34,7 +50,20 @@ export default function GameLayout() {
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
+  const [windowWidth, setWindowWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1024,
+  );
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 监听窗口尺寸变化
+  useEffect(() => {
+    const handleResize = () => setWindowWidth(window.innerWidth);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const cellSize = calcCellSize(windowWidth);
+  const padding = cellSize >= 48 ? 40 : Math.round(cellSize * 0.6);
 
   const isGameOver =
     gameStatus === 'red_win' ||
@@ -82,16 +111,20 @@ export default function GameLayout() {
 
       {/* 主体：棋盘 + 侧边面板 */}
       <div className="flex flex-col lg:flex-row items-start gap-6 mt-4">
-        <BoardCanvas
-          board={board}
-          selectedPiece={selectedPiece}
-          legalMoves={legalMoves}
-          lastMove={lastMove}
-          flipped={false}
-          playerColor={userSide ?? currentPlayer}
-          onSquareClick={handleSquareClick}
-        />
-        <SidePanel onOpenSettings={() => setIsSettingsOpen(true)} />
+        <div className={windowWidth < 768 ? 'board-container w-full flex justify-center' : ''}>
+          <BoardCanvas
+            board={board}
+            selectedPiece={selectedPiece}
+            legalMoves={legalMoves}
+            lastMove={lastMove}
+            flipped={false}
+            playerColor={userSide ?? currentPlayer}
+            onSquareClick={handleSquareClick}
+            cellSize={cellSize}
+            padding={padding}
+          />
+        </div>
+        <SidePanel onOpenSettings={() => setIsSettingsOpen(true)} isMobile={windowWidth < 768} />
       </div>
 
       {/* 对局结束弹窗 */}

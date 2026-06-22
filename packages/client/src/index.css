@@ -8,3 +8,18 @@ body {
   background-color: #fef3c7;
   font-family: 'KaiTi', '楷体', 'Noto Serif SC', serif;
 }
+
+/* ─── 移动端适配 (< 768px) ──────────────────────────────────── */
+@media (max-width: 767px) {
+  .board-container {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+}
+
+/* 触摸设备优化 */
+@media (hover: none) and (pointer: coarse) {
+  .konvajs-content canvas {
+    touch-action: manipulation;
+  }
+}

@@ -8,12 +8,13 @@ import LlmThinkingStream from './LlmThinkingStream';
 
 interface SidePanelProps {
   onOpenSettings: () => void;
+  isMobile?: boolean;
 }
 
 /**
  * 侧边栏 — 走法记录 + 操作按钮，直接从 store 读取状态。
  */
-export default function SidePanel({ onOpenSettings }: SidePanelProps) {
+export default function SidePanel({ onOpenSettings, isMobile = false }: SidePanelProps) {
   const moveHistory = useGameStore((s) => s.moveHistory);
   const gameStatus = useGameStore((s) => s.gameStatus);
   const newGame = useGameStore((s) => s.newGame);
@@ -42,7 +43,7 @@ export default function SidePanel({ onOpenSettings }: SidePanelProps) {
   const hasMoves = moveHistory.length > 0;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={`flex flex-col gap-4 ${isMobile ? 'w-full' : ''}`}>
       {/* 局面评估条 */}
       <EvalBar score={evalScore} />
 
@@ -71,7 +72,7 @@ export default function SidePanel({ onOpenSettings }: SidePanelProps) {
           &#9881;
         </button>
       </div>
-      <MoveHistory moves={moveHistory} />
+      <MoveHistory moves={moveHistory} isMobile={isMobile} />
       <ActionButtons
         onNewGame={newGame}
         onUndo={undoMove}

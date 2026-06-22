@@ -4,6 +4,7 @@ import { PIECE_NAMES } from '@chess/shared';
 
 interface MoveHistoryProps {
   moves: MoveRecord[];
+  isMobile?: boolean;
 }
 
 /**
@@ -25,7 +26,7 @@ function formatMove(record: MoveRecord, color: PieceColor): string {
 /**
  * 走法记录 — 展示每回合的红/黑走法，自动滚到底部。
  */
-export default function MoveHistory({ moves }: MoveHistoryProps) {
+export default function MoveHistory({ moves, isMobile = false }: MoveHistoryProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // 自动滚动到底部
@@ -56,7 +57,9 @@ export default function MoveHistory({ moves }: MoveHistoryProps) {
   return (
     <div
       ref={scrollRef}
-      className="max-h-96 overflow-y-auto rounded-lg bg-amber-50/60 p-3 font-mono text-sm"
+      className={`overflow-y-auto rounded-lg bg-amber-50/60 p-3 font-mono text-sm ${
+        isMobile ? 'max-h-[200px]' : 'max-h-96'
+      }`}
     >
       {rounds.map(({ round, red, black }) => (
         <div

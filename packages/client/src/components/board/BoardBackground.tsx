@@ -16,17 +16,16 @@ interface BoardBackgroundProps {
   y: number;
   /** 单格大小（像素），默认 60 */
   cellSize: number;
+  /** 河界额外间距（像素），默认 20 */
+  riverGap: number;
 }
 
 const GRID_COLOR = '#5D4037';
 const BOARD_FILL = '#DEB887';
 
-/** 内部常量：河界额外间距，用在 row 4 和 row 5 之间 */
-const RIVER_GAP = 20;
-
-export default function BoardBackground({ x, y, cellSize }: BoardBackgroundProps) {
+export default function BoardBackground({ x, y, cellSize, riverGap }: BoardBackgroundProps) {
   const boardWidth = 8 * cellSize;
-  const boardHeight = 9 * cellSize + RIVER_GAP;
+  const boardHeight = 9 * cellSize + riverGap;
 
   // ─── 1. 底板 ───────────────────────────────────────────────────────
   // 底色调整为偏暖的基调，配合木纹层叠加
@@ -48,7 +47,7 @@ export default function BoardBackground({ x, y, cellSize }: BoardBackgroundProps
   // ─── 2. 横线 ───────────────────────────────────────────────────────
   const Hlines: ReactElement[] = [];
   for (let r = 0; r < BOARD_ROWS; r++) {
-    const lineY = y + r * cellSize + (r >= 5 ? RIVER_GAP : 0);
+    const lineY = y + r * cellSize + (r >= 5 ? riverGap : 0);
     Hlines.push(
       <Line
         key={`hline-${r}`}
@@ -94,7 +93,7 @@ export default function BoardBackground({ x, y, cellSize }: BoardBackgroundProps
         <Line
           key={`vline-bottom-${c}`}
           points={[
-            lineX, y + 5 * cellSize + RIVER_GAP,
+            lineX, y + 5 * cellSize + riverGap,
             lineX, y + boardHeight,
           ]}
           stroke={GRID_COLOR}
@@ -105,7 +104,7 @@ export default function BoardBackground({ x, y, cellSize }: BoardBackgroundProps
   }
 
   // ─── 4. 楚河汉界 ──────────────────────────────────────────────────
-  const riverCenterY = y + 4.5 * cellSize + RIVER_GAP / 2 - cellSize * 0.22;
+  const riverCenterY = y + 4.5 * cellSize + riverGap / 2 - cellSize * 0.22;
   const fontSize = cellSize * 0.42;
 
   const RiverText = (
@@ -161,8 +160,8 @@ export default function BoardBackground({ x, y, cellSize }: BoardBackgroundProps
 
   // 红方 palace: row 7-9，col 3-5（y 含 riverGap）
   {
-    const pTop = y + 7 * cellSize + RIVER_GAP;
-    const pBottom = y + 9 * cellSize + RIVER_GAP;
+    const pTop = y + 7 * cellSize + riverGap;
+    const pBottom = y + 9 * cellSize + riverGap;
     const pLeft = x + 3 * cellSize;
     const pRight = x + 5 * cellSize;
 

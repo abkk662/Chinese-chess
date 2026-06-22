@@ -17,54 +17,61 @@ export interface BoardCanvasProps {
   flipped: boolean;
   playerColor: PieceColor;
   onSquareClick: (pos: Position) => void;
+  /** 可选：单格大小（像素），默认 60 */
+  cellSize?: number;
+  /** 可选：内边距（像素），默认 40 */
+  padding?: number;
 }
 
-/** 布局常量 */
-const PADDING = 40;
-const CELL_SIZE = 60;
-export const RIVER_GAP = 20;
-const PIECE_RADIUS = CELL_SIZE * 0.43; // ≈ 25.8，取整到 26 也行，这里保精确
+/** 基准常量（CELL_SIZE=60 时的参考值） */
+const BASE_CELL_SIZE = 60;
+const BASE_PADDING = 40;
+const BASE_RIVER_GAP = 20;
+const BASE_PIECE_RADIUS = BASE_CELL_SIZE * 0.43; // ≈ 25.8
+const BASE_MOVE_DOT_RADIUS = 8;
 
 /** 合法走法标记样式 */
 const CAPTURE_RING_COLOR = '#F44336';
 const MOVE_DOT_COLOR = 'rgba(76,175,80,0.6)';
-const MOVE_DOT_RADIUS = 8;
 
 /**
  * 将 stage 像素坐标转为棋盘行列。
- * 考虑 padding、cellSize 和 RIVER_GAP 偏移。
+ * 考虑 padding、cellSize 和 riverGap 偏移。
  */
 function pixelToBoard(
   stageX: number,
   stageY: number,
   flipped: boolean,
+  padding: number,
+  cellSize: number,
+  riverGap: number,
 ): Position | null {
   // 粗略行列
-  const rawCol = Math.round((stageX - PADDING) / CELL_SIZE);
+  const rawCol = Math.round((stageX - padding) / cellSize);
   let rawRow: number;
 
   // row 0-4: 不受 riverGap 影响
-  // row 5-9: Y 坐标需要减去 RIVER_GAP
-  const yNoGap = stageY - PADDING;
-  if (yNoGap <= 4.5 * CELL_SIZE) {
+  // row 5-9: Y 坐标需要减去 riverGap
+  const yNoGap = stageY - padding;
+  if (yNoGap <= 4.5 * cellSize) {
     // 上半区（含 row 0-4）
-    rawRow = Math.round(yNoGap / CELL_SIZE);
+    rawRow = Math.round(yNoGap / cellSize);
   } else {
     // 下半区（row 5-9），需要扣除河界偏移
-    rawRow = Math.round((yNoGap - RIVER_GAP) / CELL_SIZE);
+    rawRow = Math.round((yNoGap - riverGap) / cellSize);
   }
 
   // 边界校验
   if (rawCol < 0 || rawCol > 8 || rawRow < 0 || rawRow > 9) return null;
 
   // 距离校验：实际点击位置到最近交点的距离
-  const expectedX = PADDING + rawCol * CELL_SIZE;
+  const expectedX = padding + rawCol * cellSize;
   const expectedY =
-    PADDING + rawRow * CELL_SIZE + (rawRow >= 5 ? RIVER_GAP : 0);
+    padding + rawRow * cellSize + (rawRow >= 5 ? riverGap : 0);
   const dist = Math.sqrt(
     (stageX - expectedX) ** 2 + (stageY - expectedY) ** 2,
   );
-  if (dist > CELL_SIZE * 0.45) return null;
+  if (dist > cellSize * 0.45) return null;
 
   let col = rawCol;
   let row = rawRow;
@@ -85,9 +92,18 @@ export default function BoardCanvas({
   flipped,
   playerColor,
   onSquareClick,
+  cellSize: cellSizeProp,
+  padding: paddingProp,
 }: BoardCanvasProps) {
-  const stageWidth = PADDING * 2 + 8 * CELL_SIZE;
-  const stageHeight = PADDING * 2 + 9 * CELL_SIZE + RIVER_GAP;
+  const cellSize = cellSizeProp ?? BASE_CELL_SIZE;
+  const padding = paddingProp ?? BASE_PADDING;
+  const ratio = cellSize / BASE_CELL_SIZE;
+  const riverGap = Math.round(BASE_RIVER_GAP * ratio);
+  const pieceRadius = BASE_PIECE_RADIUS * ratio;
+  const moveDotRadius = BASE_MOVE_DOT_RADIUS * ratio;
+
+  const stageWidth = padding * 2 + 8 * cellSize;
+  const stageHeight = padding * 2 + 9 * cellSize + riverGap;
 
   const handleStageClick = useCallback(
     (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -97,21 +113,28 @@ export default function BoardCanvas({
       const pointer = stage.getPointerPosition();
       if (!pointer) return;
 
-      const pos = pixelToBoard(pointer.x, pointer.y, flipped);
+      const pos = pixelToBoard(
+        pointer.x,
+        pointer.y,
+        flipped,
+        padding,
+        cellSize,
+        riverGap,
+      );
       if (pos) {
         onSquareClick(pos);
       }
     },
-    [flipped, onSquareClick],
+    [flipped, onSquareClick, padding, cellSize, riverGap],
   );
 
   // 合法走法指示器
   const legalMoveIndicators: React.ReactElement[] = [];
 
   for (const move of legalMoves) {
-    const cx = PADDING + move.col * CELL_SIZE;
+    const cx = padding + move.col * cellSize;
     const cy =
-      PADDING + move.row * CELL_SIZE + (move.row >= 5 ? RIVER_GAP : 0);
+      padding + move.row * cellSize + (move.row >= 5 ? riverGap : 0);
 
     const targetPiece = board[move.row]?.[move.col];
 
@@ -122,10 +145,10 @@ export default function BoardCanvas({
           key={`legal-capture-${move.row}-${move.col}`}
           x={cx}
           y={cy}
-          radius={PIECE_RADIUS}
+          radius={pieceRadius}
           stroke={CAPTURE_RING_COLOR}
-          strokeWidth={3}
-          dash={[6, 4]}
+          strokeWidth={Math.max(2, Math.round(3 * ratio))}
+          dash={[Math.round(6 * ratio), Math.round(4 * ratio)]}
           listening={false}
         />,
       );
@@ -136,7 +159,7 @@ export default function BoardCanvas({
           key={`legal-move-${move.row}-${move.col}`}
           x={cx}
           y={cy}
-          radius={MOVE_DOT_RADIUS}
+          radius={moveDotRadius}
           fill={MOVE_DOT_COLOR}
           listening={false}
         />,
@@ -152,7 +175,12 @@ export default function BoardCanvas({
     >
       {/* Layer 1: 棋盘底板 */}
       <Layer>
-        <BoardBackground x={PADDING} y={PADDING} cellSize={CELL_SIZE} />
+        <BoardBackground
+          x={padding}
+          y={padding}
+          cellSize={cellSize}
+          riverGap={riverGap}
+        />
       </Layer>
 
       {/* Layer 2: 合法走法指示器 */}
@@ -162,10 +190,11 @@ export default function BoardCanvas({
       <Layer>
         <PieceLayer
           board={board}
-          offsetX={PADDING}
-          offsetY={PADDING}
-          cellSize={CELL_SIZE}
-          pieceRadius={PIECE_RADIUS}
+          offsetX={padding}
+          offsetY={padding}
+          cellSize={cellSize}
+          pieceRadius={pieceRadius}
+          riverGap={riverGap}
           selectedPiece={selectedPiece}
           lastMove={lastMove}
           playerColor={playerColor}
