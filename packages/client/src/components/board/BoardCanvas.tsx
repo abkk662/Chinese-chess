@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import { Stage, Layer, Circle } from 'react-konva';
 import type Konva from 'konva';
-import type { Board, Position } from '@chess/shared';
+import type { Board, PieceColor, Position } from '@chess/shared';
 import BoardBackground from './BoardBackground';
 import PieceLayer from './PieceLayer';
 
@@ -15,6 +15,7 @@ export interface BoardCanvasProps {
   legalMoves: Position[];
   lastMove: { from: Position; to: Position } | null;
   flipped: boolean;
+  currentPlayer: PieceColor;
   onSquareClick: (pos: Position) => void;
 }
 
@@ -82,6 +83,7 @@ export default function BoardCanvas({
   legalMoves,
   lastMove,
   flipped,
+  currentPlayer,
   onSquareClick,
 }: BoardCanvasProps) {
   const stageWidth = PADDING * 2 + 8 * CELL_SIZE;
@@ -166,6 +168,7 @@ export default function BoardCanvas({
           pieceRadius={PIECE_RADIUS}
           selectedPiece={selectedPiece}
           lastMove={lastMove}
+          currentPlayer={currentPlayer}
         />
       </Layer>
     </Stage>

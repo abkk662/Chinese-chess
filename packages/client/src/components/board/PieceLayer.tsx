@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { Circle, Text, Group, Rect } from 'react-konva';
 import Konva from 'konva';
 import type { Board, PieceColor, Position, Piece } from '@chess/shared';
@@ -16,6 +16,7 @@ interface PieceLayerProps {
   pieceRadius: number;
   selectedPiece: Position | null;
   lastMove: { from: Position; to: Position } | null;
+  currentPlayer: PieceColor;
 }
 
 /** 红黑两色主体的径向渐变色停止点 */
@@ -61,7 +62,11 @@ export default function PieceLayer({
   pieceRadius,
   selectedPiece,
   lastMove,
+  currentPlayer,
 }: PieceLayerProps) {
+  // —— hover 状态 ——
+  const [hoveredPos, setHoveredPos] = useState<Position | null>(null);
+
   // —— 跟踪上一次的棋盘，检测棋子移动 ——
   const prevBoardRef = useRef<Map<string, Piece | null>>(new Map());
 
@@ -149,14 +154,58 @@ export default function PieceLayer({
         }
       };
 
+      const isSelfPiece = piece.color === currentPlayer;
+      const isHovered =
+        hoveredPos !== null &&
+        hoveredPos.row === row &&
+        hoveredPos.col === col;
+
       pieces.push(
-        <Group key={key} ref={setRef} x={cx} y={cy}>
-          {/* ---- 阴影圆 ---- */}
+        <Group
+          key={key}
+          ref={setRef}
+          x={cx}
+          y={cy}
+          onMouseEnter={
+            isSelfPiece
+              ? () => {
+                  setHoveredPos({ row, col });
+                  const group = groupRefMap.current.get(key);
+                  if (group) {
+                    group.to({
+                      scaleX: 1.08,
+                      scaleY: 1.08,
+                      duration: 0.1,
+                      easing: Konva.Easings.EaseOut,
+                    });
+                  }
+                }
+              : undefined
+          }
+          onMouseLeave={
+            isSelfPiece
+              ? () => {
+                  setHoveredPos(null);
+                  const group = groupRefMap.current.get(key);
+                  if (group) {
+                    group.to({
+                      scaleX: 1,
+                      scaleY: 1,
+                      duration: 0.1,
+                      easing: Konva.Easings.EaseOut,
+                    });
+                  }
+                }
+              : undefined
+          }
+        >
+          {/* ---- 底面暗色阴影 ---- */}
           <Circle
-            x={2}
-            y={2}
-            radius={pieceRadius}
-            fill="rgba(0,0,0,0.25)"
+            x={1}
+            y={1.5}
+            radius={pieceRadius + 1}
+            fill="rgba(0,0,0,0.15)"
+            listening={false}
           />
 
           {/* ---- 主体圆（径向渐变） ---- */}
@@ -175,6 +224,17 @@ export default function PieceLayer({
             shadowBlur={3}
             shadowOffsetX={1}
             shadowOffsetY={1}
+            listening={false}
+          />
+
+          {/* ---- 左上高光层（3D 光泽） ---- */}
+          <Circle
+            x={-pieceRadius * 0.2}
+            y={-pieceRadius * 0.25}
+            radius={pieceRadius * 0.65}
+            fill="white"
+            opacity={0.08}
+            listening={false}
           />
 
           {/* ---- 棋子文字 ---- */}
@@ -190,7 +250,20 @@ export default function PieceLayer({
             fontStyle="bold"
             align="center"
             verticalAlign="middle"
+            listening={false}
           />
+
+          {/* ---- hover 蓝色外发光环 ---- */}
+          {isHovered && (
+            <Circle
+              x={0}
+              y={0}
+              radius={pieceRadius + 2}
+              stroke="rgba(100, 180, 255, 0.5)"
+              strokeWidth={2}
+              listening={false}
+            />
+          )}
 
           {/* ---- 选中高亮环 ---- */}
           {selectedPiece &&
