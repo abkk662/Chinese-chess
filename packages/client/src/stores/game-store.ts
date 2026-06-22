@@ -458,12 +458,12 @@ export const useGameStore = create<GameState>()((set, get) => ({
       });
 
       // 如果 AI 先走（用户执黑，AI 红方已走第一步）
+      // 注意：response.board 已经包含了 AI 的第一步走法，
+      // 不需要再次调用 makeMove（会导致走法被重复应用、棋子被擦除）。
       if (response.aiMove) {
         await new Promise(r => setTimeout(r, 300));
-        const { newBoard } = makeMove(response.board, response.aiMove.from, response.aiMove.to);
-        const fen = boardToFen(newBoard);
+        const fen = boardToFen(response.board);
         set({
-          board: newBoard,
           currentPlayer: userSide,
           gameStatus: response.gameStatus,
           lastMove: { from: response.aiMove.from, to: response.aiMove.to },

@@ -269,6 +269,11 @@ function safeLoadBoard(board: Board): Chess | null {
 
 /**
  * 获取某位置棋子的所有合法走法（已自动过滤自将走法）。
+ *
+ * 注意：不直接使用 chess.moves()，因为其内部 generator 遍历 pieces 数组时，
+ * 前置棋子的吃子操作（Board.remove/set）会改变数组索引，导致部分棋子被跳过。
+ * 改为直接定位棋子并逐个尝试 availablePositions。
+ *
  * @returns 合法目标位置列表；如果该位置无棋子或是对方棋子，返回 []
  */
 export function getLegalMoves(board: Board, pos: Position): Position[] {
@@ -282,17 +287,17 @@ export function getLegalMoves(board: Board, pos: Position): Position[] {
     // 设置 next 为该棋子的颜色
     chess.next = piece.color === 'red' ? 'Red' : 'Black';
 
-    // 收集所有以 pos 为起点的 Move
-    const fromLib = LibPosition.from(posToAlgebraic(pos));
-    const moves: Position[] = [];
+    // 直接在 xiangqi.ts Board 中定位对应棋子
+    const fromAlgebraic = posToAlgebraic(pos);
+    const libPiece = chess.game.get(LibPosition.from(fromAlgebraic));
+    if (!libPiece) return []; // 防御：棋盘与输入不一致
 
-    for (const move of chess.moves()) {
-      // xiangqi.ts 的 Move 有 prev 和 pos 字段
-      // prev 是起点，pos 是终点
-      const movePrev = (move as { prev: LibPosition }).prev;
-      if (movePrev.row() === fromLib.row() && movePrev.col() === fromLib.col()) {
-        const to = (move as { pos: LibPosition }).pos;
-        moves.push(algebraicToPos(to.toString()));
+    const moves: Position[] = [];
+    for (const libPos of libPiece.availablePositions()) {
+      const move = chess.move(libPiece, libPos);
+      if (move) {
+        moves.push(algebraicToPos(libPos.toString()));
+        chess.recover(move);
       }
     }
 
