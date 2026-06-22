@@ -6,12 +6,16 @@ import GameOverDialog from './GameOverDialog';
 import SideSelector from './SideSelector';
 import SettingsModal from './SettingsModal';
 import { useGameStore } from '../stores/game-store';
+import { useChessSound } from '../hooks/use-chess-sound';
 
 /**
  * 整体布局 — 棋盘居中，左侧信息栏，右侧面板，全局弹窗。
  * 从 useGameStore 读取全部状态并分发给子组件。
  */
 export default function GameLayout() {
+  // 挂载音效 Hook（内部监听 store.soundEvent）
+  useChessSound();
+
   const {
     board,
     currentPlayer,

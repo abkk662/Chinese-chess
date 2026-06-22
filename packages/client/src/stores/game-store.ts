@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Board, PieceColor, Position, GameStatus, MoveRecord, AiMode, LlmConfig, GameConfig } from '@chess/shared';
+import type { SoundEvent } from '../hooks/use-chess-sound';
 import { INITIAL_BOARD } from '@chess/shared';
 import {
   getLegalMoves,
@@ -33,6 +34,10 @@ interface GameState {
   thinking: string | null;
   fallbackUsed: boolean;
 
+  // === 音效状态 ===
+  soundEvent: { type: SoundEvent; id: number } | null;
+  _soundEventId: number; // 内部计数器，不暴露给外部
+
   // === 操作 ===
   handleSquareClick: (pos: Position) => Promise<void>;
   newGame: () => void;
@@ -49,6 +54,19 @@ function cloneBoard(board: Board): Board {
   return board.map((row) =>
     row.map((cell) => (cell ? { ...cell } : null)),
   );
+}
+
+/**
+ * 触发音效事件 — 每次调用 id 自增，确保相同事件类型连续触发时 React 能检测到变化。
+ * 作为纯辅助函数放在模块作用域，供 store 内各处复用。
+ */
+function triggerSound(
+  set: (partial: Record<string, unknown>) => void,
+  get: () => { _soundEventId: number },
+  type: SoundEvent,
+): void {
+  const nextId = get()._soundEventId + 1;
+  set({ soundEvent: { type, id: nextId }, _soundEventId: nextId });
 }
 
 export const useGameStore = create<GameState>()((set, get) => ({
@@ -74,6 +92,10 @@ export const useGameStore = create<GameState>()((set, get) => ({
   llmConfig: null,
   thinking: null,
   fallbackUsed: false,
+
+  // === 音效初始状态 ===
+  soundEvent: null,
+  _soundEventId: 0,
 
   // === 操作 ===
 
@@ -165,6 +187,20 @@ export const useGameStore = create<GameState>()((set, get) => ({
         legalMoves: [],
       });
 
+      // ===== 触发音效事件 =====
+      // 绝杀/和棋/吃子/走子 通过 soundEvent 触发。
+      // 将军（check）由 useChessSound Hook 通过监听 gameStatus 变化独立触发。
+      if (newStatus === 'red_win' || newStatus === 'black_win') {
+        triggerSound(set, get, 'checkmate');
+      } else if (newStatus === 'draw') {
+        triggerSound(set, get, 'draw');
+      } else if (captured) {
+        triggerSound(set, get, 'capture');
+      } else if (!isCheck) {
+        // 将军时不触发 move 音效，避免与 check 音效重叠
+        triggerSound(set, get, 'move');
+      }
+
       // 动画持续 200ms 后解锁
       setTimeout(() => {
         set({ isAnimating: false });
@@ -214,6 +250,19 @@ export const useGameStore = create<GameState>()((set, get) => ({
                 isAnimating: true,
               });
 
+              // ===== AI 走子音效 =====
+              // 绝杀/和棋/吃子/走子 通过 soundEvent 触发。
+              // 将军（check）由 useChessSound Hook 通过监听 gameStatus 变化独立触发。
+              if (response.gameStatus === 'red_win' || response.gameStatus === 'black_win') {
+                triggerSound(set, get, 'checkmate');
+              } else if (response.gameStatus === 'draw') {
+                triggerSound(set, get, 'draw');
+              } else if (aiResult.captured) {
+                triggerSound(set, get, 'capture');
+              } else if (!response.gameStatus.includes('check')) {
+                triggerSound(set, get, 'move');
+              }
+
               setTimeout(() => set({ isAnimating: false }), 200);
             } else {
               // AI 无走法（游戏结束）
@@ -223,6 +272,12 @@ export const useGameStore = create<GameState>()((set, get) => ({
                 fallbackUsed: response.fallbackUsed ?? false,
                 isThinking: false,
               });
+              // 音效：AI 无走法意味着游戏结束
+              if (response.gameStatus === 'draw') {
+                triggerSound(set, get, 'draw');
+              } else {
+                triggerSound(set, get, 'checkmate');
+              }
             }
           } catch (error) {
             console.error('AI move failed:', error);
@@ -268,6 +323,8 @@ export const useGameStore = create<GameState>()((set, get) => ({
       llmConfig: null,
       thinking: null,
       fallbackUsed: false,
+      soundEvent: null,
+      _soundEventId: 0,
     });
   },
 
@@ -372,6 +429,8 @@ export const useGameStore = create<GameState>()((set, get) => ({
         gameStarted: true,
         thinking: null,
         fallbackUsed: false,
+        soundEvent: null,
+        _soundEventId: 0,
       });
 
       // 如果 AI 先走（用户执黑，AI 红方已走第一步）
@@ -407,6 +466,8 @@ export const useGameStore = create<GameState>()((set, get) => ({
         gameStarted: false,
         thinking: null,
         fallbackUsed: false,
+        soundEvent: null,
+        _soundEventId: 0,
       });
     }
   },
