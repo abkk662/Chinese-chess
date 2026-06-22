@@ -113,6 +113,8 @@ export const useGameStore = create<GameState>()((set, get) => ({
    * 状态机：未选中 → 尝试选中 / 已选中 → 执行走法或重新选择。
    */
   handleSquareClick: async (pos: Position) => {
+    // 只取一次快照，避免多次 get() 导致的状态不一致
+    const state = get();
     const {
       board,
       gameStatus,
@@ -121,7 +123,8 @@ export const useGameStore = create<GameState>()((set, get) => ({
       legalMoves,
       currentPlayer,
       moveHistory,
-    } = get();
+      isThinking,
+    } = state;
 
     // 游戏已结束，忽略点击
     if (gameStatus === 'red_win' || gameStatus === 'black_win' || gameStatus === 'draw') {
@@ -134,8 +137,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     }
 
     // AI 思考中，忽略点击
-    const state = get();
-    if (state.isThinking) {
+    if (isThinking) {
       return;
     }
 
@@ -290,7 +292,20 @@ export const useGameStore = create<GameState>()((set, get) => ({
             }
           } catch (error) {
             console.error('AI move failed:', error);
-            set({ isThinking: false, thinking: null, fallbackUsed: false });
+            // 回滚棋盘到走子前状态，避免前端与服务器状态不一致
+            set({
+              board: cloneBoard(board),
+              currentPlayer,
+              gameStatus: 'playing',
+              moveHistory: [...moveHistory],
+              selectedPiece: null,
+              legalMoves: [],
+              lastMove: null,
+              isThinking: false,
+              isAnimating: false,
+              thinking: null,
+              fallbackUsed: false,
+            });
           }
         }
       }

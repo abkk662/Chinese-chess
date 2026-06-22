@@ -244,6 +244,26 @@ function readBoardFromLib(libBoard: LibBoard): Board {
 }
 
 // ============================================================================
+// 安全加载辅助
+// ============================================================================
+
+/**
+ * 安全地创建 Chess 实例并加载棋盘。
+ * 如果 xiangqi.ts 库抛出异常（Board 单例状态异常等），
+ * 返回 null，调用方据此降级处理，避免异常传播到 UI 层导致"点击无反应"。
+ */
+function safeLoadBoard(board: Board): Chess | null {
+  try {
+    const chess = new Chess();
+    loadBoardToLib(board, chess);
+    return chess;
+  } catch (error) {
+    console.error('[rule-engine] 加载棋盘到 xiangqi.ts 失败:', error);
+    return null;
+  }
+}
+
+// ============================================================================
 // 导出函数
 // ============================================================================
 
@@ -255,28 +275,32 @@ export function getLegalMoves(board: Board, pos: Position): Position[] {
   const piece = board[pos.row]?.[pos.col];
   if (!piece) return [];
 
-  // 确保 board 的当前方就是该棋子方
-  const chess = new Chess();
-  loadBoardToLib(board, chess);
+  try {
+    const chess = safeLoadBoard(board);
+    if (!chess) return []; // 降级：返回空数组，棋子选中但无走法
 
-  // 设置 next 为该棋子的颜色
-  chess.next = piece.color === 'red' ? 'Red' : 'Black';
+    // 设置 next 为该棋子的颜色
+    chess.next = piece.color === 'red' ? 'Red' : 'Black';
 
-  // 收集所有以 pos 为起点的 Move
-  const fromLib = LibPosition.from(posToAlgebraic(pos));
-  const moves: Position[] = [];
+    // 收集所有以 pos 为起点的 Move
+    const fromLib = LibPosition.from(posToAlgebraic(pos));
+    const moves: Position[] = [];
 
-  for (const move of chess.moves()) {
-    // xiangqi.ts 的 Move 有 prev 和 pos 字段
-    // prev 是起点，pos 是终点
-    const movePrev = (move as { prev: LibPosition }).prev;
-    if (movePrev.row() === fromLib.row() && movePrev.col() === fromLib.col()) {
-      const to = (move as { pos: LibPosition }).pos;
-      moves.push(algebraicToPos(to.toString()));
+    for (const move of chess.moves()) {
+      // xiangqi.ts 的 Move 有 prev 和 pos 字段
+      // prev 是起点，pos 是终点
+      const movePrev = (move as { prev: LibPosition }).prev;
+      if (movePrev.row() === fromLib.row() && movePrev.col() === fromLib.col()) {
+        const to = (move as { pos: LibPosition }).pos;
+        moves.push(algebraicToPos(to.toString()));
+      }
     }
-  }
 
-  return moves;
+    return moves;
+  } catch (error) {
+    console.error('[getLegalMoves] 走法生成异常:', error);
+    return []; // 降级：返回空数组
+  }
 }
 
 /**
@@ -318,12 +342,17 @@ export function makeMove(
  * 检查指定颜色是否被将军。
  */
 export function isCheck(board: Board, color: PieceColor): boolean {
-  const chess = new Chess();
-  loadBoardToLib(board, chess);
+  try {
+    const chess = safeLoadBoard(board);
+    if (!chess) return false; // 降级：无法加载棋盘时保守返回 false
 
-  // Board.checkMate(color) 实际含义是 "color 是否被将军"
-  const libColor = color === 'red' ? 'Red' : 'Black';
-  return chess.game.checkMate(libColor);
+    // Board.checkMate(color) 实际含义是 "color 是否被将军"
+    const libColor = color === 'red' ? 'Red' : 'Black';
+    return chess.game.checkMate(libColor);
+  } catch (error) {
+    console.error('[isCheck] 将军检测异常:', error);
+    return false;
+  }
 }
 
 /**
