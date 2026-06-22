@@ -541,9 +541,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
           thinking: null,
           fallbackUsed: false,
         });
-        if (response.accepted) {
-          triggerSound(set, get, 'draw');
-        }
+
       } else {
         window.alert(response.reason ?? 'AI 拒绝求和');
       }
@@ -557,6 +555,8 @@ export const useGameStore = create<GameState>()((set, get) => ({
    */
   exportGameRecord: () => {
     const { moveHistory, gameStatus, userSide, aiMode } = get();
+
+    if (moveHistory.length === 0) return;
 
     const now = new Date();
     const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
