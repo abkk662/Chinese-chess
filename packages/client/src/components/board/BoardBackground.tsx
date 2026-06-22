@@ -1,9 +1,12 @@
 import React from 'react';
 import { Rect, Line, Text, Group } from 'react-konva';
 import { BOARD_ROWS, BOARD_COLS } from '@chess/shared';
+import BoardBorder from './BoardBorder';
+import WoodTexture from './WoodTexture';
 
 // ======================================================================
 // BoardBackground — 棋盘底板、网格线、楚河汉界、九宫格斜线
+// 集成 WoodTexture（木纹质感）+ BoardBorder（装饰边框）
 // ======================================================================
 
 interface BoardBackgroundProps {
@@ -26,6 +29,7 @@ export default function BoardBackground({ x, y, cellSize }: BoardBackgroundProps
   const boardHeight = 9 * cellSize + RIVER_GAP;
 
   // ─── 1. 底板 ───────────────────────────────────────────────────────
+  // 底色调整为偏暖的基调，配合木纹层叠加
   const Fill = (
     <Rect
       x={x}
@@ -34,11 +38,11 @@ export default function BoardBackground({ x, y, cellSize }: BoardBackgroundProps
       height={boardHeight}
       fill={BOARD_FILL}
       cornerRadius={4}
-      shadowColor="rgba(0,0,0,0.3)"
-      shadowBlur={8}
-      shadowOffsetX={3}
-      shadowOffsetY={3}
-      shadowOpacity={0.3}
+      shadowColor="rgba(0,0,0,0.25)"
+      shadowBlur={10}
+      shadowOffsetX={0}
+      shadowOffsetY={4}
+      shadowOpacity={0.25}
     />
   );
 
@@ -181,7 +185,13 @@ export default function BoardBackground({ x, y, cellSize }: BoardBackgroundProps
 
   return (
     <Group>
+      {/* 最底层：装饰边框 */}
+      <BoardBorder x={x} y={y} boardWidth={boardWidth} boardHeight={boardHeight} />
+      {/* 底板底色 */}
       {Fill}
+      {/* 木纹质感层（叠加在底色之上） */}
+      <WoodTexture x={x} y={y} width={boardWidth} height={boardHeight} />
+      {/* 网格线 + 文字 + 九宫斜线（最上层） */}
       {Hlines}
       {Vlines}
       {RiverText}
