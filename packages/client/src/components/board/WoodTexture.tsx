@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useRef } from 'react';
 import { Rect, Line, Group } from 'react-konva';
 
 // ======================================================================
@@ -20,9 +20,16 @@ interface WoodTextureProps {
 /** 木纹底色 */
 const WOOD_BASE = '#C8A86E';
 
-/** 生成木纹线条列表 */
-function generateWoodLines(boardHeight: number): Array<{ offsetY: number; wave: boolean }> {
-  const lines: Array<{ offsetY: number; wave: boolean }> = [];
+/** 单条木纹线（所有随机数据在生成时锁定） */
+interface WoodLine {
+  offsetY: number;
+  /** 预计算的线段点数组（波动线）或 null（直线） */
+  points: number[] | null;
+}
+
+/** 生成木纹线条列表 — 所有随机值在此锁死，返回纯数据 */
+function generateWoodLines(boardX: number, boardWidth: number, boardHeight: number): WoodLine[] {
+  const lines: WoodLine[] = [];
   let currentY = 0;
 
   while (currentY < boardHeight) {
@@ -30,15 +37,35 @@ function generateWoodLines(boardHeight: number): Array<{ offsetY: number; wave: 
     const gap = 8 + Math.floor(Math.random() * 11);
     currentY += gap;
     if (currentY >= boardHeight) break;
-    // 约 40% 的线条有轻微波动
-    lines.push({ offsetY: currentY, wave: Math.random() < 0.4 });
+
+    const offsetY = currentY;
+    const isWave = Math.random() < 0.4;
+
+    if (isWave) {
+      // 预计算所有波动控制点
+      const segCount = 2 + Math.floor(Math.random() * 2); // 2-3 段
+      const segWidth = boardWidth / segCount;
+      const pts: number[] = [];
+      for (let s = 0; s <= segCount; s++) {
+        const sx = boardX + s * segWidth;
+        const waveOffset = (Math.random() - 0.5) * 3; // -1.5 ~ +1.5
+        pts.push(sx, offsetY + waveOffset);
+      }
+      lines.push({ offsetY, points: pts });
+    } else {
+      lines.push({ offsetY, points: null });
+    }
   }
 
   return lines;
 }
 
 export default function WoodTexture({ x, y, width, height }: WoodTextureProps) {
-  const woodLines = useMemo(() => generateWoodLines(height), [height]);
+  const woodLinesRef = useRef<WoodLine[] | null>(null);
+  if (!woodLinesRef.current) {
+    woodLinesRef.current = generateWoodLines(x, width, height);
+  }
+  const woodLines = woodLinesRef.current;
 
   return (
     <Group listening={false}>
@@ -73,20 +100,11 @@ export default function WoodTexture({ x, y, width, height }: WoodTextureProps) {
 
       {/* 中二层：不规则木纹细线 */}
       {woodLines.map((line, idx) => {
-        // 对波动线条生成 2-3 个控制点
-        if (line.wave) {
-          const segCount = 2 + Math.floor(Math.random() * 2); // 2-3 段
-          const segWidth = width / segCount;
-          const points: number[] = [];
-          for (let s = 0; s <= segCount; s++) {
-            const sx = x + s * segWidth;
-            const waveOffset = (Math.random() - 0.5) * 3; // -1.5 ~ +1.5
-            points.push(sx, y + line.offsetY + waveOffset);
-          }
+        if (line.points) {
           return (
             <Line
               key={`grain-${idx}`}
-              points={points}
+              points={line.points}
               stroke="rgba(139, 90, 43, 0.12)"
               strokeWidth={1}
               tension={0.35}

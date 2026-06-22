@@ -1,4 +1,4 @@
-import React from 'react';
+import { type ReactElement } from 'react';
 import { Rect, Line, Text, Group } from 'react-konva';
 import { BOARD_ROWS, BOARD_COLS } from '@chess/shared';
 import BoardBorder from './BoardBorder';
@@ -42,12 +42,11 @@ export default function BoardBackground({ x, y, cellSize }: BoardBackgroundProps
       shadowBlur={10}
       shadowOffsetX={0}
       shadowOffsetY={4}
-      shadowOpacity={0.25}
     />
   );
 
   // ─── 2. 横线 ───────────────────────────────────────────────────────
-  const Hlines: React.ReactElement[] = [];
+  const Hlines: ReactElement[] = [];
   for (let r = 0; r < BOARD_ROWS; r++) {
     const lineY = y + r * cellSize + (r >= 5 ? RIVER_GAP : 0);
     Hlines.push(
@@ -61,7 +60,7 @@ export default function BoardBackground({ x, y, cellSize }: BoardBackgroundProps
   }
 
   // ─── 3. 竖线 ───────────────────────────────────────────────────────
-  const Vlines: React.ReactElement[] = [];
+  const Vlines: ReactElement[] = [];
   for (let c = 0; c < BOARD_COLS; c++) {
     const lineX = x + c * cellSize;
 
@@ -135,7 +134,7 @@ export default function BoardBackground({ x, y, cellSize }: BoardBackgroundProps
   );
 
   // ─── 5. 九宫格斜线（palace X lines） ────────────────────────────
-  const PalaceLines: React.ReactElement[] = [];
+  const PalaceLines: ReactElement[] = [];
 
   // 黑方 palace: row 0-2，col 3-5
   {
