@@ -86,7 +86,9 @@ router.post('/draw', (req: Request, res: Response) => {
     const reason =
       evalScore > 0
         ? 'AI 认为当前局面己方占优，拒绝求和'
-        : 'AI 认为当前局面对方占优，拒绝求和';
+        : evalScore < 0
+          ? 'AI 认为当前局面对方占优，拒绝求和'
+          : 'AI 认为局势不明朗，拒绝求和';
 
     const response: DrawOfferResponse = {
       success: true,
