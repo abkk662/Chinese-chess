@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import BoardCanvas from './board/BoardCanvas';
 import InfoBar from './InfoBar';
 import SidePanel from './panel/SidePanel';
@@ -33,11 +33,44 @@ export default function GameLayout() {
   } = useGameStore();
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [showDialog, setShowDialog] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isGameOver =
     gameStatus === 'red_win' ||
     gameStatus === 'black_win' ||
     gameStatus === 'draw';
+
+  // 游戏结束时延迟 800ms 再显示弹窗，让最后一步走子动画走完
+  useEffect(() => {
+    if (isGameOver) {
+      timerRef.current = setTimeout(() => {
+        setShowDialog(true);
+      }, 800);
+    } else {
+      // 游戏未结束时重置
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      setShowDialog(false);
+    }
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [isGameOver]);
+
+  const handleNewGame = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setShowDialog(false);
+    newGame();
+  };
 
   return (
     <div className="min-h-screen bg-amber-50 flex flex-col items-center p-4 relative">
@@ -62,13 +95,11 @@ export default function GameLayout() {
       </div>
 
       {/* 对局结束弹窗 */}
-      {isGameOver && (
-        <GameOverDialog
-          gameStatus={gameStatus}
-          onNewGame={newGame}
-          isOpen={isGameOver}
-        />
-      )}
+      <GameOverDialog
+        gameStatus={gameStatus}
+        onNewGame={handleNewGame}
+        show={showDialog}
+      />
 
       {/* AI 设置弹窗 */}
       <SettingsModal
